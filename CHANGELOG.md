@@ -5,6 +5,13 @@ All notable changes to the **BLDesk** project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  
+## [1.0.63-beta.8] - 2026-12-12
+
+**Security fixes for the BLDesk build tools**
+
+### Fixed
+- Updated cross-spawn, minimatch, tar and glob to address security advisories in the tools used to build BLDesk. The installed app's features and runtime dependencies are unchanged from 1.0.63-beta.7.
+
 ## [1.0.63-beta.7] - 2026-11-17
 
 **Security updates to the build tools**

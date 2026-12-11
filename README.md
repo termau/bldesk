@@ -106,13 +106,13 @@ If the `.deb` is in a folder the `_apt` user cannot read, such as your home fold
 **From source.** You need:
 
 * `git`
-* [Node.js](https://nodejs.org/en/download) 22, the version CI builds with. Install it from nodejs.org. Do not use Ubuntu's `nodejs` package: on Ubuntu 26.04 (22.22.1) it is built without the TypeScript support the build scripts use (`node --experimental-strip-types`), and the build stops with `ERR_NO_TYPESCRIPT`.
+* [Node.js](https://nodejs.org/en/download) 22.22.2 or newer in the 22.x series used by CI. The native build uses `node-gyp` 13, which requires at least 22.22.2 on Node 22. Ubuntu 26.04's `nodejs` 22.22.1 also lacks the TypeScript support the build scripts use (`node --experimental-strip-types`).
 * A C/C++ compiler, `make` and Python 3: `sudo apt install build-essential python3`. `node-pty` has no prebuilt Linux binary, so `npm ci` compiles it.
 
 ```bash
 git clone https://github.com/termau/bldesk.git
 cd bldesk
-npm ci
+npm ci --legacy-peer-deps
 npm run build:linux
 sudo apt install ./release/BLDesk-*-linux-amd64.deb
 ```
@@ -128,7 +128,7 @@ The macOS `.dmg` and `BLDesk-android.apk` are attached to the same releases. The
 ## 🚀 Getting Started
 
 ### Prerequisites
-* [Node.js](https://nodejs.org) 22 (the version CI uses). On Ubuntu, see [Linux (Ubuntu and Debian)](#linux-ubuntu-and-debian) for why Ubuntu's `nodejs` package does not work.
+* [Node.js](https://nodejs.org) 22.22.2 or newer in the 22.x series used by CI. On Ubuntu, see [Linux (Ubuntu and Debian)](#linux-ubuntu-and-debian) for why Ubuntu's `nodejs` package does not work.
 * [npm](https://npmjs.com)
 
 ### Installation & Development
@@ -137,8 +137,8 @@ The macOS `.dmg` and `BLDesk-android.apk` are attached to the same releases. The
 git clone https://github.com/termau/bldesk.git
 cd bldesk
 
-# Install dependencies
-npm install
+# Install the locked dependencies with the same peer resolution as CI
+npm ci --legacy-peer-deps
 
 # Start local development server (with HMR)
 npm run dev
