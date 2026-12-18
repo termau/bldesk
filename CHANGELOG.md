@@ -5,6 +5,14 @@ All notable changes to the **BLDesk** project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
  
+## [1.0.63-beta.9] - 2026-12-18
+
+**Security updates for the app updater and development tools**
+
+### Fixed
+- Updated the app updater and build tools to use patched versions of semver, addressing excessive CPU use when parsing certain version ranges ([CVE-2026-137201](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
+- Updated Vite to 7.3.8 to fix a critical vulnerability in network-exposed development servers ([CVE-2026-140097](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)). The packaged app does not run the Vite development server.
+
 ## [1.0.63-beta.8] - 2026-12-12
 
 **Security fixes for the BLDesk build tools**
