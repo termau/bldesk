@@ -110,7 +110,7 @@ mod tests {
                     .and_then(Value::as_array)
                     .is_some_and(|arr| arr.iter().any(|c| walk(c, key)))
             }
-            walk(&node, key)
+            walk(node, key)
         };
         assert!(has_key(&tree, "app-title"));
         assert!(has_key(&tree, "status-badge"));

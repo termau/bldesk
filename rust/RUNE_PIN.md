@@ -69,8 +69,8 @@ Note: `rune-kit` is declared in `[workspace.dependencies]` with `default-feature
 - **Desktop integration caveats on Linux (from `ELECTRON.md`):**
   - **Native menu bar (`MenuItem` / `App::menu_item`):** returns `MenuError::Unsupported` on Linux — pair with `AppSpec::on_key`.
   - **Native popup/context menus (`Tx::popup_menu`):** `popup_menu_supported()` is `false` on Linux (callback gets `None`) — render an in-window menu.
-  - **System tray (`Tray::new`):** uses StatusNotifierItem + `com.canonical.dbusmenu` via `dbus` feature (GNOME needs an extension). Construct inside `App::on_ready`.
-  - **Deep links & single instance:** `rune::url_schemes([..])`, `rune::single_instance(app_id)`, `App::on_open_url`. Runtime `register_url_scheme` returns `UrlSchemeError::Unsupported` on Linux (desktop `.desktop` entry registers `x-scheme-handler/<scheme>`).
+  - **System tray (`Tray::new`):** uses `org.kde.StatusNotifierItem` + `com.canonical.dbusmenu` v3 via `dbus` feature (supports nested submenus, check items, separators; install in `App::on_ready`). GNOME needs an extension. `Tray::rect()` is always `None` on Linux.
+  - **Deep links & single instance:** `rune::url_schemes([..])`, `rune::single_instance(app_id)`, `App::on_open_url`. Verified in `spike-desktop`: contrary to `ELECTRON.md`, `AppHandle::register_url_scheme` **is** implemented on Linux (`crates/rune-shell/src/open_url/scheme/linux.rs`), writing `<app-id>.desktop` and `mimeapps.list`.
   - **Credentials:** `rune::credentials` (`Credentials::system`) uses Secret Service over D-Bus on Linux — always call off the UI thread.
   - **File dialogs:** `native-file-dialog` feature enables XDG portal picker (`Tx::open_file`, `Tx::save_file`).
   - **WebView (`El::native_view`):** no Linux backend yet (#412).
