@@ -43,3 +43,7 @@ Thumbs.db
 *.rpm
 *.zip
 *.blockmap
+
+# Rust / Rune rewrite build artifacts
+rust/target/
+rust/**/*.snap.png
