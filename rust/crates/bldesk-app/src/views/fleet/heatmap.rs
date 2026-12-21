@@ -12,9 +12,11 @@ use rune::tok::{radius, type_};
 use rune::{Color, Cursor, Cx, El, ScrollSpec, TextStyle, col, el, row, text};
 
 use super::{FleetMsg, current_unix_ms, divider, emit, server_effective_status, status_colors};
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, ServerTab};
 use crate::theme::{
-    ThemePalette, badge, card, empty_state, help_link_btn, primary_btn, secondary_btn, status_dot,
+    ThemePalette, badge, card, empty_state, font, help_link_btn, page_header, primary_btn,
+    secondary_btn, secondary_icon_btn, status_dot,
 };
 
 const COLUMNS: &[(HeatmapMetric, &str, bool)] = &[
@@ -118,39 +120,33 @@ pub fn sorted_rows(s: &AppState, now_ms: i64) -> Vec<HeatmapRow> {
 fn bucket_colors(bucket: u8, p: &ThemePalette) -> (Color, Color) {
     if p.dark {
         match bucket {
-            0 => (p.text_muted, p.surface_alt),
-            1 => (
-                Color::srgb_u8(0xe0, 0xf2, 0xfe),
-                Color::srgb_u8(0x0c, 0x4a, 0x6e).alpha(0.55),
+            // Matches heatmap-dark.png exactly
+            0 => (
+                Color::srgb_u8(226, 232, 240),
+                Color::srgb_u8(62, 69, 76), // #3e454c low slate
             ),
-            2 => (
-                Color::srgb_u8(0xfe, 0xf3, 0xc7),
-                Color::srgb_u8(0xb4, 0x53, 0x09).alpha(0.50),
-            ),
-            3 => (
-                Color::srgb_u8(0xff, 0xed, 0xd5),
-                Color::srgb_u8(0xc2, 0x41, 0x0c).alpha(0.60),
-            ),
-            _ => (Color::WHITE, Color::srgb_u8(0xe1, 0x1d, 0x48).alpha(0.75)),
+            1 => (Color::WHITE, Color::srgb_u8(41, 86, 114)), // #295672 steel-blue
+            2 => (Color::WHITE, Color::srgb_u8(123, 103, 41)), // #7b6729 amber-olive
+            3 => (Color::WHITE, Color::srgb_u8(169, 82, 30)), // #a9521e burnt orange
+            _ => (Color::WHITE, Color::srgb_u8(176, 42, 70)), // #b02a46 crimson red
         }
     } else {
         match bucket {
-            0 => (p.text_muted, Color::srgb_u8(0xf1, 0xf3, 0xf5)),
-            1 => (
-                Color::srgb_u8(0x0c, 0x4a, 0x6e),
-                Color::srgb_u8(0x0e, 0xa5, 0xe9).alpha(0.18),
-            ),
-            2 => (
-                Color::srgb_u8(0x78, 0x35, 0x0f),
-                Color::srgb_u8(0xfb, 0xbf, 0x24).alpha(0.42),
-            ),
-            3 => (
-                Color::srgb_u8(0x7c, 0x2d, 0x12),
-                Color::srgb_u8(0xf9, 0x73, 0x16).alpha(0.50),
-            ),
-            _ => (Color::WHITE, Color::srgb_u8(0xe1, 0x1d, 0x48).alpha(0.85)),
+            0 => (Color::srgb_u8(33, 37, 41), Color::srgb_u8(233, 236, 239)), // #e9ecef
+            1 => (Color::srgb_u8(12, 74, 110), Color::srgb_u8(207, 232, 247)), // #cfe8f7
+            2 => (Color::srgb_u8(120, 53, 15), Color::srgb_u8(254, 240, 199)), // #fef0c7
+            3 => (Color::srgb_u8(124, 45, 18), Color::srgb_u8(254, 215, 170)), // #fed7aa
+            _ => (Color::srgb_u8(136, 19, 55), Color::srgb_u8(254, 205, 211)), // #fecdd3
         }
     }
+}
+
+fn format_hms(unix_secs: u64) -> String {
+    let day_secs = unix_secs % 86_400;
+    let h = day_secs / 3600;
+    let m = (day_secs % 3600) / 60;
+    let sec = day_secs % 60;
+    format!("{h:02}:{m:02}:{sec:02}")
 }
 
 fn core_alerts_for(s: &AppState, server_id: i64) -> Option<Vec<ThresholdAlert>> {
@@ -186,53 +182,37 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
         .gap(12.0)
         .fill(p.bg);
 
-    // Header
+    // Header matching heatmap-dark.png
     let updated_label = match s.fleet.last_refresh_unix {
-        Some(ts) => format!("Updated at unix {ts}"),
-        None => "Updated not yet".to_owned(),
+        Some(ts) => format!("Updated {}", format_hms(ts)),
+        None => "Updated —".to_owned(),
     };
+    let right_controls = row()
+        .gap(8.0)
+        .center_y()
+        .shrink()
+        .child(text(updated_label).font(font::SMALL).color(p.text_muted))
+        .child(
+            secondary_icon_btn("heatmap-refresh", UiIcon::Refresh, "Refresh", &p)
+                .on_press(|st: &mut AppState| emit(st, FleetMsg::RefreshHeatmap)),
+        )
+        .child(
+            help_link_btn("heatmap-help", "heatmap", &p).on_press(|st: &mut AppState| {
+                st.fleet_ui
+                    .pending_intents
+                    .push(AppIntent::OpenHelp("heatmap".to_owned()));
+            }),
+        );
     page = page.child(
-        row()
-            .key("heatmap-header")
-            .w_full()
-            .gap(12.0)
-            .center_y()
-            .justify_between()
-            .child(
-                col()
-                    .gap(2.0)
-                    .shrink()
-                    .child(
-                        text("Fleet Heatmap")
-                            .role("heading")
-                            .level(1)
-                            .font(type_::TITLE)
-                            .color(p.text),
-                    )
-                    .child(
-                        text("Live utilisation: CPU, RAM and disk against each server's own capacity; network and IO rates against the busiest server in the fleet right now.")
-                            .font(type_::LABEL)
-                            .color(p.text_muted)
-                            .wrap(),
-                    ),
-            )
-            .child(
-                row()
-                    .gap(8.0)
-                    .center_y()
-                    .child(text(updated_label).font(type_::LABEL).color(p.text_muted))
-                    .child(
-                        secondary_btn("heatmap-refresh", "Refresh", &p)
-                            .on_press(|st: &mut AppState| emit(st, FleetMsg::RefreshHeatmap)),
-                    )
-                    .child(help_link_btn("heatmap-help", "heatmap", &p).on_press(
-                        |st: &mut AppState| {
-                            st.fleet_ui
-                                .pending_intents
-                                .push(AppIntent::OpenHelp("heatmap".to_owned()));
-                        },
-                    )),
-            ),
+        page_header(
+            UiIcon::Heatmap,
+            "Fleet Heatmap",
+            None,
+            Some("Live utilisation: CPU, RAM and disk against each server's own capacity; network and IO rates against the busiest server in the fleet right now."),
+            Some(right_controls),
+            &p,
+        )
+        .key("heatmap-header"),
     );
 
     if rows.is_empty() {
@@ -574,13 +554,13 @@ fn metric_cell(cell: &HeatmapCell, is_ratio: bool, p: &ThemePalette) -> El {
             let mut inner = col()
                 .grow(1.0)
                 .shrink()
-                .py(6.0)
-                .px(4.0)
-                .radius(radius::SM)
+                .py(7.0)
+                .px(6.0)
+                .radius(4.0)
                 .fill(bg)
                 .center()
                 .help(cell.tooltip.clone())
-                .child(text(value).font(type_::LABEL).color(fg));
+                .child(text(value).font(TextStyle::new(11.5, 600.0)).color(fg));
             if stale {
                 inner = inner
                     .opacity(0.6)

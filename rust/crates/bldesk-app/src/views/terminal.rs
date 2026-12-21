@@ -821,22 +821,45 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         None
     };
 
-    // Tab strip
-    let mut tab_strip = row().w_full().gap(4.0).scroll_x();
+    // Tab strip styled with BLDesk's dark #343a40 terminal chrome
+    let mut tab_strip = row()
+        .w_full()
+        .gap(4.0)
+        .px(6.0)
+        .py(5.0)
+        .radius(radius::SM)
+        .fill(p.chrome_bg)
+        .border(1.0, p.chrome_border)
+        .scroll_x();
     for tab in &t.tabs {
         let tid = tab.id;
         let selected = t.active_tab_id == Some(tid) && !t.broadcast_open;
-        let dot_color = if tab.exited { p.text_dim } else { p.success };
+        let dot_color = if tab.exited {
+            p.chrome_muted
+        } else {
+            p.success
+        };
         tab_strip = tab_strip.child(
             row()
                 .key(format!("ssh-tab-{tid}"))
                 .gap(6.0)
-                .px(8.0)
-                .py(4.0)
+                .px(10.0)
+                .py(5.0)
                 .center_y()
-                .radius(radius::SM)
-                .fill(if selected { p.surface } else { p.surface_alt })
-                .border(1.0, if selected { p.accent } else { p.border })
+                .radius(5.0)
+                .fill(if selected {
+                    Color::srgb_u8(26, 29, 33)
+                } else {
+                    Color::WHITE.alpha(0.06)
+                })
+                .border(
+                    1.0,
+                    if selected {
+                        p.brand_blue
+                    } else {
+                        p.chrome_divider
+                    },
+                )
                 .child(el().size(7.0, 7.0).radius(3.5).fill(dot_color))
                 .child(
                     el().role("tab")
@@ -848,7 +871,11 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                         .child(
                             text(format!("{} · {}", tab.server_name, tab.status))
                                 .font(type_::LABEL)
-                                .color(p.text),
+                                .color(if selected {
+                                    p.chrome_text
+                                } else {
+                                    p.chrome_muted
+                                }),
                         ),
                 )
                 .child(
@@ -859,7 +886,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                         .on_press(move |app: &mut AppState| {
                             let _ = update(app, TerminalMsg::CloseTab(tid));
                         })
-                        .child(text("×").font(type_::LABEL).color(p.text_muted)),
+                        .child(text("×").font(type_::LABEL).color(p.chrome_muted)),
                 ),
         );
     }
@@ -1041,7 +1068,8 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             .key("terminal-pane")
             .w_full()
             .h(380.0)
-            .fill(term_bg)
+            .fill(Color::srgb_u8(26, 29, 33))
+            .border(1.0, p.chrome_border)
             .radius(radius::SM)
             .on_layout(move |app: &mut AppState, rect: [f32; 4]| {
                 if rect[2] > 20.0

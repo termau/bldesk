@@ -13,6 +13,7 @@ use rune::tok::{radius, type_};
 use rune::{El, TextEdit, col, el, row, text};
 use rune_kit::{Badge, BadgeVariant, Button, ButtonVariant, ControlSize, Kit, Switch, TextInput};
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, PendingMutation};
 use crate::theme::{self, ThemePalette};
 
@@ -105,66 +106,54 @@ pub fn view(
     let st = &state.network.keys;
     let keys = &state.fleet.ssh_keys;
 
-    let header = row()
-        .key("keys-header")
-        .w_full()
-        .gap(10.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
+        .shrink()
         .child(
-            theme::section_header(
-                "SSH Public Keys",
-                Some("Manage your SSH public keys for passwordless authentication to your cloud servers."),
-                p,
-            )
-            .grow(1.0)
-            .min_w(200.0),
-        )
-        .child(
-            Button::new("Scan ~/.ssh")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
+            theme::secondary_icon_btn("keys-scan-local", UiIcon::Refresh, "Scan ~/.ssh", p)
                 .on_press(|app: &mut AppState| {
                     app.network.keys.scan_local_ssh_dir();
-                })
-                .build(k)
-                .key("keys-scan-local"),
+                }),
         )
         .child(
-            Button::new("Generate Key Pair")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
+            theme::secondary_icon_btn("keys-gen-toggle", UiIcon::KeyRound, "Generate Key Pair", p)
                 .on_press(|app: &mut AppState| {
                     let s = &mut app.network.keys;
                     s.gen_open = !s.gen_open;
                     s.add_open = false;
                     s.gen_error = None;
-                })
-                .build(k)
-                .key("keys-gen-toggle"),
+                }),
         )
         .child(
-            Button::new(if st.add_open {
-                "Close"
-            } else {
-                "+ Add SSH Key"
-            })
-            .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
+            theme::primary_icon_btn(
+                "keys-add-toggle",
+                if st.add_open { UiIcon::X } else { UiIcon::Plus },
+                if st.add_open { "Close" } else { "Add SSH Key" },
+                p,
+            )
             .on_press(|app: &mut AppState| {
                 let s = &mut app.network.keys;
                 s.add_open = !s.add_open;
                 s.gen_open = false;
                 s.add_error = None;
-            })
-            .build(k)
-            .key("keys-add-toggle"),
+            }),
         )
         .child(
             theme::help_link_btn("keys-help", "keys", p).on_press(move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("keys".to_owned()));
             }),
         );
+
+    let header = theme::page_header(
+        UiIcon::Key,
+        "SSH Public Keys",
+        Some(keys.len().to_string()),
+        Some("Manage your SSH public keys for passwordless authentication to your cloud servers."),
+        Some(right_controls),
+        p,
+    )
+    .key("keys-header");
 
     let mut page = col()
         .key("keys-page")
@@ -518,11 +507,18 @@ pub fn view(
                                     row()
                                         .gap(6.0)
                                         .center_y()
-                                        .child(text(kname.clone()).font(type_::LABEL).color(p.accent))
+                                        .child(
+                                            text(kname.clone())
+                                                .font(type_::LABEL)
+                                                .color(p.link),
+                                        )
                                         .child(if is_default {
-                                            Badge::new("Default")
-                                                .variant(BadgeVariant::Success)
-                                                .build(k)
+                                            theme::status_pill(
+                                                "Default",
+                                                p.success,
+                                                p.success_soft,
+                                                p.success_border,
+                                            )
                                         } else {
                                             el()
                                         }),
@@ -535,19 +531,21 @@ pub fn view(
                                 ),
                         )
                         .child(
-                            Button::new("Copy")
-                                .variant(ButtonVariant::Outline)
-                                .control_size(ControlSize::Mini)
-                                .on_press(move |app: &mut AppState| {
-                                    on_intent(
-                                        app,
-                                        AppIntent::CopyText {
-                                            label: "SSH public key".to_owned(),
-                                            text: kpub_copy.clone(),
-                                        },
-                                    );
-                                })
-                                .build(k),
+                            theme::secondary_icon_btn(
+                                format!("ssh-copy-{kid}"),
+                                UiIcon::Copy,
+                                "Copy",
+                                p,
+                            )
+                            .on_press(move |app: &mut AppState| {
+                                on_intent(
+                                    app,
+                                    AppIntent::CopyText {
+                                        label: "SSH public key".to_owned(),
+                                        text: kpub_copy.clone(),
+                                    },
+                                );
+                            }),
                         )
                         .child(
                             Button::new("Edit")

@@ -17,10 +17,11 @@ use bldesk_core::firewall::{
 use bldesk_core::tags::{ServerGroup, TargetServer, effective_groups, resolve_group, tags_of};
 use rune::{Align, El, col, el, row, spacer, text};
 use rune_kit::{
-    Badge, BadgeVariant, Button, ButtonVariant, Cell, ControlSize, Kit, Select, SelectOption,
-    SelectState, SortDir, Switch, Table, TableColumn, TableState, TableStyle,
+    Button, ButtonVariant, Cell, ControlSize, Kit, Select, SelectOption, SelectState, SortDir,
+    Switch, Table, TableColumn, TableState, TableStyle,
 };
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState, PendingMutation};
 use crate::theme::{self, ThemePalette};
 use crate::views::network::firewall::{FirewallViewState, to_confirm_diff};
@@ -347,6 +348,13 @@ pub fn view(
         .flex_wrap()
         .child(group_picker)
         .child(
+            theme::secondary_icon_btn("mx-new-group-hint", UiIcon::Plus, "New group", p).on_press(
+                move |app: &mut AppState| {
+                    on_intent(app, AppIntent::OpenHelp("firewall#fleet-matrix".to_owned()));
+                },
+            ),
+        )
+        .child(
             Switch::new(mx.only_flagged)
                 .label("Only flagged")
                 .on_toggle(|app: &mut AppState| {
@@ -358,51 +366,27 @@ pub fn view(
         )
         .child(spacer())
         .child(
-            Button::new("Copy ruleset…")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .disabled(state.fleet.servers.len() < 2)
+            theme::secondary_icon_btn("mx-copy-open", UiIcon::Copy, "Copy ruleset…", p)
+                .opacity(if state.fleet.servers.len() < 2 {
+                    0.5
+                } else {
+                    1.0
+                })
                 .on_press(|app: &mut AppState| {
+                    if app.fleet.servers.len() < 2 {
+                        return;
+                    }
                     let st = &mut app.network.firewall.matrix;
                     st.copy_open = !st.copy_open;
                     st.copy_error = None;
-                })
-                .build(k)
-                .key("mx-copy-open"),
+                }),
         )
         .child(
-            Button::new("◀ Scroll")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .on_press(|app: &mut AppState, tx: &mut rune::Tx| {
-                    let x = (app.network.firewall.matrix.scroll_x_hint - 240.0).clamp(0.0, 2000.0);
-                    app.network.firewall.matrix.scroll_x_hint = x;
-                    tx.scroll_to_x("fleet-matrix-table/viewport-scroll-area/viewport", x);
-                })
-                .build(k)
-                .key("mx-scroll-left"),
-        )
-        .child(
-            Button::new("Scroll ▶")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .on_press(|app: &mut AppState, tx: &mut rune::Tx| {
-                    let x = (app.network.firewall.matrix.scroll_x_hint + 240.0).clamp(0.0, 2000.0);
-                    app.network.firewall.matrix.scroll_x_hint = x;
-                    tx.scroll_to_x("fleet-matrix-table/viewport-scroll-area/viewport", x);
-                })
-                .build(k)
-                .key("mx-scroll-right"),
-        )
-        .child(
-            Button::new("Refresh")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .on_press(move |app: &mut AppState| {
+            theme::secondary_icon_btn("mx-refresh", UiIcon::Refresh, "Refresh", p).on_press(
+                move |app: &mut AppState| {
                     on_intent(app, AppIntent::RefreshFleet);
-                })
-                .build(k)
-                .key("mx-refresh"),
+                },
+            ),
         );
 
     let mut chips = row()
@@ -412,47 +396,96 @@ pub fn view(
         .center_y()
         .flex_wrap()
         .child(
-            Badge::new(format!(
-                "{} server{} · {} distinct rule{}",
-                snap.scoped_ids.len(),
-                if snap.scoped_ids.len() == 1 { "" } else { "s" },
-                snap.matrix.columns.len(),
-                if snap.matrix.columns.len() == 1 {
-                    ""
-                } else {
-                    "s"
-                }
+            el().px(9.0)
+                .py(3.0)
+                .radius(6.0)
+                .fill(p.surface)
+                .border(1.0, p.border)
+                .shrink()
+                .child(
+                    text(format!(
+                        "{} server{} · {} distinct rule{}",
+                        snap.scoped_ids.len(),
+                        if snap.scoped_ids.len() == 1 { "" } else { "s" },
+                        snap.matrix.columns.len(),
+                        if snap.matrix.columns.len() == 1 {
+                            ""
+                        } else {
+                            "s"
+                        }
+                    ))
+                    .font(theme::font::LABEL)
+                    .color(p.text),
+                ),
+        )
+        .child(
+            text(format!(
+                "{} rule columns — Shift + wheel, drag the bar, or",
+                snap.matrix.columns.len()
             ))
-            .variant(BadgeVariant::Neutral)
-            .build(k),
+            .font(theme::font::SMALL)
+            .color(p.text_muted),
+        )
+        .child(
+            Button::new("‹")
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Mini)
+                .on_press(|app: &mut AppState, tx: &mut rune::Tx| {
+                    let x = (app.network.firewall.matrix.scroll_x_hint - 240.0).clamp(0.0, 2000.0);
+                    app.network.firewall.matrix.scroll_x_hint = x;
+                    tx.scroll_to_x("fleet-matrix-table/viewport-scroll-area/viewport", x);
+                })
+                .build(k)
+                .key("mx-scroll-left"),
+        )
+        .child(
+            Button::new("›")
+                .variant(ButtonVariant::Outline)
+                .control_size(ControlSize::Mini)
+                .on_press(|app: &mut AppState, tx: &mut rune::Tx| {
+                    let x = (app.network.firewall.matrix.scroll_x_hint + 240.0).clamp(0.0, 2000.0);
+                    app.network.firewall.matrix.scroll_x_hint = x;
+                    tx.scroll_to_x("fleet-matrix-table/viewport-scroll-area/viewport", x);
+                })
+                .build(k)
+                .key("mx-scroll-right"),
+        )
+        .child(
+            text("Server and Audit stay put.")
+                .font(theme::font::SMALL)
+                .color(p.text_muted),
         );
     if snap.ssh_open > 0 {
-        chips = chips.child(
-            Badge::new(format!("SSH open: {}", snap.ssh_open))
-                .variant(BadgeVariant::Danger)
-                .build(k),
-        );
+        chips = chips.child(theme::status_pill(
+            format!("SSH open: {}", snap.ssh_open),
+            p.danger,
+            p.danger_soft,
+            p.danger_border,
+        ));
     }
     if snap.db_open > 0 {
-        chips = chips.child(
-            Badge::new(format!("DB open: {}", snap.db_open))
-                .variant(BadgeVariant::Warning)
-                .build(k),
-        );
+        chips = chips.child(theme::status_pill(
+            format!("DB open: {}", snap.db_open),
+            p.warning,
+            p.warning_soft,
+            p.warning_border,
+        ));
     }
     if snap.no_rules > 0 {
-        chips = chips.child(
-            Badge::new(format!("No rules: {}", snap.no_rules))
-                .variant(BadgeVariant::Warning)
-                .build(k),
-        );
+        chips = chips.child(theme::status_pill(
+            format!("No rules: {}", snap.no_rules),
+            p.warning,
+            p.warning_soft,
+            p.warning_border,
+        ));
     }
     if snap.unreadable > 0 {
-        chips = chips.child(
-            Badge::new(format!("{} unreadable", snap.unreadable))
-                .variant(BadgeVariant::Warning)
-                .build(k),
-        );
+        chips = chips.child(theme::status_pill(
+            format!("{} unreadable", snap.unreadable),
+            p.warning,
+            p.warning_soft,
+            p.warning_border,
+        ));
     }
 
     let mut root = col()
@@ -471,7 +504,7 @@ pub fn view(
     // Build Table with scroll_wide(true) + frozen_columns(2) (Server, Audit).
     // Polish fix from Spike 2: widen Audit column to 336pt (min 272pt) so badges never clip at 1024×680 @ 80%.
     let mut table_style = TableStyle::from_kit(k);
-    table_style.row_height = 44.0;
+    table_style.row_height = 48.0;
 
     let cols_meta = snap.matrix.columns.clone();
     let order_ids = snap.scoped_ids.clone();
@@ -496,7 +529,7 @@ pub fn view(
     .scroll_wide(true)
     .frozen_columns(2)
     .scroll_bar(true)
-    .zebra(true)
+    .zebra(false)
     .column(
         TableColumn::new("server", "Server")
             .width(204.0)
@@ -513,17 +546,17 @@ pub fn view(
 
     for cm in &cols_meta {
         let short_src = if cm.source == "any" {
-            "0.0.0.0/0".to_owned()
-        } else if cm.source.len() > 13 {
-            format!("{}…", &cm.source[..12])
+            "any".to_owned()
+        } else if cm.source.len() > 16 {
+            format!("{}…", &cm.source[..15])
         } else {
             cm.source.clone()
         };
-        let title = format!("{} {} ({short_src})", cm.protocol, cm.ports);
+        let title = format!("{} {}  ← {short_src}", cm.protocol, cm.ports);
         t = t.column(
             TableColumn::new(cm.sig.clone(), title)
-                .width(120.0)
-                .min(104.0)
+                .width(148.0)
+                .min(124.0)
                 .align(Align::Center),
         );
     }
@@ -531,15 +564,20 @@ pub fn view(
     let ok_fg = c.success.fg;
     let err_fg = c.danger.fg;
     let warn_fg = c.warning.fg;
+    let text_fg = p.text;
     let muted_fg = c.text_faint;
     let info_bg = c.info.bg;
     let info_fg = c.info.fg;
     let warn_bg = c.warning.bg;
     let danger_bg = c.danger.bg;
     let ok_bg = c.success.bg;
+    let info_border = c.info.border;
+    let warn_border = c.warning.border;
+    let danger_border = c.danger.border;
+    let _ = ok_bg;
     let ty_small = k.ty.small;
     let ty_code = k.ty.mono;
-    let r_sm = k.radius.sm;
+    let ty_label = theme::font::LABEL;
 
     let table_el = t
         .cell(move |app: &AppState, i, col_id| {
@@ -573,18 +611,19 @@ pub fn view(
                     Cell::el(
                         row()
                             .w_full()
-                            .gap(6.0)
+                            .gap(7.0)
                             .center_y()
-                            .child(
-                                el().size(7.0, 7.0)
-                                    .radius(4.0)
-                                    .fill(dot_color)
-                                    .shrink_by(0.0),
-                            )
+                            .child(theme::status_dot(dot_color, 7.0))
                             .child(
                                 col()
                                     .min_w(0.0)
-                                    .child(text(name.to_owned()).font(ty_small).truncate())
+                                    .gap(1.0)
+                                    .child(
+                                        text(name.to_owned())
+                                            .font(ty_label)
+                                            .color(text_fg)
+                                            .truncate(),
+                                    )
                                     .child(
                                         text(format!("{ip} · {rules_lbl}{tag_suffix}"))
                                             .font(ty_code)
@@ -598,14 +637,8 @@ pub fn view(
                 "audit" => {
                     let flags = audits.get(&sid).map(Vec::as_slice).unwrap_or(&[]);
                     if flags.is_empty() {
-                        return Cell::el(
-                            el().px(6.0)
-                                .py(2.0)
-                                .radius(r_sm)
-                                .fill(ok_bg)
-                                .child(text("no findings").font(ty_small).color(ok_fg)),
-                        )
-                        .label("no findings");
+                        return Cell::el(text("no findings").font(ty_small).color(ok_fg))
+                            .label("no findings");
                     }
                     let mut strip = row().w_full().gap(5.0).center_y();
                     let label_joined = flags
@@ -614,15 +647,12 @@ pub fn view(
                         .collect::<Vec<_>>()
                         .join(", ");
                     for f in flags.iter().take(2) {
-                        let (bg, fg) = match f.level {
-                            AuditLevel::Red => (danger_bg, err_fg),
-                            AuditLevel::Amber => (warn_bg, warn_fg),
-                            AuditLevel::Info => (info_bg, info_fg),
+                        let (fg, bg, border) = match f.level {
+                            AuditLevel::Red => (err_fg, danger_bg, danger_border),
+                            AuditLevel::Amber => (warn_fg, warn_bg, warn_border),
+                            AuditLevel::Info => (info_fg, info_bg, info_border),
                         };
-                        strip =
-                            strip.child(el().px(6.0).py(2.0).radius(r_sm).fill(bg).child(
-                                text(f.text.clone()).font(ty_small).color(fg).single_line(),
-                            ));
+                        strip = strip.child(theme::status_pill(f.text.clone(), fg, bg, border));
                     }
                     if flags.len() > 2 {
                         strip = strip.child(
@@ -640,9 +670,11 @@ pub fn view(
                         .copied();
                     match state {
                         Some(CellState::Accept) => {
-                            Cell::text("✓").mono().color(ok_fg).label("accept")
+                            Cell::el(ui_icon(UiIcon::Check, 14.0, ok_fg)).label("accept")
                         }
-                        Some(CellState::Drop) => Cell::text("✕").mono().color(err_fg).label("drop"),
+                        Some(CellState::Drop) => {
+                            Cell::el(ui_icon(UiIcon::X, 14.0, err_fg)).label("drop")
+                        }
                         Some(CellState::Mixed) => {
                             Cell::text("±").mono().color(warn_fg).label("mixed")
                         }

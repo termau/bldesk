@@ -23,12 +23,13 @@ use rune_kit::{Kit, TextInput};
 use rune_notify::{Identity, Notification, Urgency};
 
 use crate::async_io::{AsyncResult, AsyncRunner};
+use crate::icons::{UiIcon, logo_full_el, logo_icon_el, ui_icon};
 use crate::state::{
     ActiveSection, AppIntent, AppState, ConfirmDialogState, LocalTagMutation, PendingMutation,
     ServerTab, TrackedAction,
 };
 use crate::theme::{
-    ThemePalette, badge, danger_btn, error_banner, primary_btn, secondary_btn, status_dot,
+    ThemePalette, badge, danger_btn, error_banner, font, primary_btn, secondary_btn, status_dot,
 };
 use crate::views::auth::{self, AuthState, PendingProfileSave};
 use crate::views::help::{self, AskStatus, HelpUiState};
@@ -1107,6 +1108,35 @@ pub fn shared_modal(
     footer: Option<El>,
     on_close: Option<fn(&mut AppState)>,
 ) -> El {
+    shared_modal_with_max_height(
+        key,
+        title,
+        head_color,
+        max_width,
+        620.0,
+        p,
+        failures,
+        header_right,
+        body,
+        footer,
+        on_close,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shared_modal_with_max_height(
+    key: &str,
+    title: impl Into<String>,
+    head_color: Color,
+    max_width: f32,
+    max_height: f32,
+    p: &ThemePalette,
+    failures: &[&bldesk_core::failures::Failure],
+    header_right: Option<El>,
+    body: El,
+    footer: Option<El>,
+    on_close: Option<fn(&mut AppState)>,
+) -> El {
     let mut header = row().w_full().px(16.0).py(12.0).gap(10.0).center_y().child(
         text(title.into())
             .role("heading")
@@ -1127,22 +1157,24 @@ pub fn shared_modal(
                 .focusable(true)
                 .press_on_return()
                 .cursor(Cursor::Pointer)
-                .size(26.0, 26.0)
-                .radius(radius::SM)
+                .size(28.0, 28.0)
+                .radius(6.0)
                 .hover_fill(p.hover)
                 .center()
                 .on_press(close_fn)
-                .child(text("✕").font(type_::LABEL).color(p.text_muted)),
+                .child(ui_icon(UiIcon::X, 16.0, p.text_muted)),
         );
     }
+
+    let body_max_h = (max_height - if footer.is_some() { 116.0 } else { 64.0 }).max(180.0);
 
     let mut panel = col()
         .key(format!("{key}-panel"))
         .role("dialog")
         .w(max_width)
         .max_w(max_width)
-        .max_h(600.0)
-        .radius(radius::MD)
+        .max_h(max_height)
+        .radius(10.0)
         .fill(p.surface)
         .border(1.0, p.border)
         .child(header)
@@ -1183,7 +1215,7 @@ pub fn shared_modal(
             .key(format!("{key}-scroll-body"))
             .w_full()
             .min_h(0.0)
-            .max_h(440.0)
+            .max_h(body_max_h)
             .scroll(ScrollSpec::default())
             .child(body),
     );
@@ -1566,107 +1598,459 @@ fn view_interaction_prompt(s: &AppState, act: &Action, p: &ThemePalette) -> El {
     )
 }
 
-fn view_titlebar(s: &AppState, p: &ThemePalette, compact: bool) -> El {
-    let zoom_pct = (s.zoom * 100.0).round() as u32;
-    let profile_label = s
-        .active_profile
-        .as_ref()
-        .map(|pr| pr.name.clone())
-        .unwrap_or_else(|| "Connect".to_owned());
+/// Desktop sidebar section order and Lucide icons matching Electron BLDesk's `Sidebar.tsx`.
+/// (`Settings` lives in the TitleBar gear icon on desktop, and in the compact strip on narrow windows.)
+const SIDEBAR_SECTIONS: &[(ActiveSection, UiIcon, &str)] = &[
+    (ActiveSection::Servers, UiIcon::Server, "Servers"),
+    (
+        ActiveSection::Templates,
+        UiIcon::LayoutTemplate,
+        "Templates",
+    ),
+    (ActiveSection::Vpcs, UiIcon::Network, "VPCs"),
+    (ActiveSection::Firewall, UiIcon::Shield, "Firewall"),
+    (
+        ActiveSection::LoadBalancers,
+        UiIcon::Layers,
+        "Load Balancers",
+    ),
+    (ActiveSection::NetworkMap, UiIcon::Waypoints, "Network Map"),
+    (ActiveSection::Heatmap, UiIcon::Heatmap, "Fleet Heatmap"),
+    (ActiveSection::Dns, UiIcon::Globe, "DNS & Domains"),
+    (ActiveSection::SshKeys, UiIcon::Key, "SSH Keys"),
+    (
+        ActiveSection::Billing,
+        UiIcon::Receipt,
+        "Billing & Invoices",
+    ),
+    (
+        ActiveSection::Account,
+        UiIcon::UserCircle,
+        "Account Details",
+    ),
+    (ActiveSection::History, UiIcon::History, "History"),
+    (ActiveSection::Help, UiIcon::HelpCircle, "Help"),
+];
 
-    let mut brand = row()
-        .gap(6.0)
-        .center_y()
+fn section_icon(sec: ActiveSection) -> UiIcon {
+    match sec {
+        ActiveSection::Servers => UiIcon::Server,
+        ActiveSection::Templates => UiIcon::LayoutTemplate,
+        ActiveSection::Vpcs => UiIcon::Network,
+        ActiveSection::Firewall => UiIcon::Shield,
+        ActiveSection::LoadBalancers => UiIcon::Layers,
+        ActiveSection::NetworkMap => UiIcon::Waypoints,
+        ActiveSection::Heatmap => UiIcon::Heatmap,
+        ActiveSection::Dns => UiIcon::Globe,
+        ActiveSection::SshKeys => UiIcon::Key,
+        ActiveSection::Billing => UiIcon::Receipt,
+        ActiveSection::Account => UiIcon::UserCircle,
+        ActiveSection::History => UiIcon::History,
+        ActiveSection::Help => UiIcon::HelpCircle,
+        ActiveSection::Settings => UiIcon::Settings,
+    }
+}
+
+fn server_subtab_label(tab: ServerTab) -> &'static str {
+    match tab {
+        ServerTab::Overview => "Overview",
+        ServerTab::Terminal => "Remote Access",
+        ServerTab::Usage => "Usage & Metrics",
+        ServerTab::CloudInit => "Cloud-init",
+        ServerTab::Network => "Network",
+        ServerTab::Backups => "Backups",
+        ServerTab::Firewall => "Firewall Rules",
+        ServerTab::Settings => "Settings",
+        ServerTab::Recovery => "Recovery & Rescue",
+        ServerTab::ChangePlan => "Change Plan",
+        ServerTab::Cancel => "Cancel Server",
+    }
+}
+
+fn chrome_icon_btn(
+    key: impl Into<String>,
+    label: &str,
+    icon: UiIcon,
+    color: Color,
+    active: bool,
+    p: &ThemePalette,
+) -> El {
+    el().key(key.into())
+        .role("button")
+        .label(label.to_owned())
+        .help(label.to_owned())
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .size(28.0, 28.0)
+        .radius(6.0)
+        .fill(if active {
+            p.chrome_active_bg
+        } else {
+            Color::TRANSPARENT
+        })
+        .hover_fill(p.chrome_hover)
+        .press_fill(Color::WHITE.alpha(0.14))
+        .center()
         .shrink()
-        .child(text("binarylane").font(type_::TITLE).color(p.accent));
-    if !compact {
-        brand = brand.child(badge("BLDesk", p.text_muted, p.surface_alt));
+        .child(ui_icon(icon, 15.0, color))
+}
+
+fn view_dark_mode_toggle(s: &AppState, p: &ThemePalette, collapsed: bool) -> El {
+    if collapsed {
+        let icon = if s.dark { UiIcon::Moon } else { UiIcon::Sun };
+        let color = if s.dark {
+            p.brand_gold
+        } else {
+            Color::srgb_u8(0xfb, 0xbf, 0x24)
+        };
+        return el()
+            .key("titlebar-theme-btn")
+            .role("button")
+            .label(if s.dark {
+                "Switch to Light Mode"
+            } else {
+                "Switch to Dark Mode"
+            })
+            .help(if s.dark {
+                "Switch to Light Mode"
+            } else {
+                "Switch to Dark Mode"
+            })
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .w_full()
+            .py(8.0)
+            .radius(6.0)
+            .hover_fill(p.chrome_hover)
+            .center()
+            .on_press(|st: &mut AppState| {
+                st.dark = !st.dark;
+            })
+            .child(ui_icon(icon, 16.0, color));
     }
 
-    let pal_label = if compact {
-        "Search… Ctrl+K"
+    let knob = el().size(12.0, 12.0).radius(6.0).fill(Color::WHITE);
+    let mut track = row()
+        .size(32.0, 16.0)
+        .px(2.0)
+        .radius(999.0)
+        .center_y()
+        .fill(if s.dark {
+            p.brand_blue
+        } else {
+            Color::srgb_u8(71, 85, 105)
+        });
+    if s.dark {
+        track = track.child(spacer()).child(knob);
     } else {
-        "Search servers, DNS, actions…  Ctrl+K"
+        track = track.child(knob).child(spacer());
+    }
+
+    row()
+        .w_full()
+        .py(4.0)
+        .gap(8.0)
+        .center()
+        .child(ui_icon(
+            UiIcon::Sun,
+            14.0,
+            if !s.dark {
+                Color::srgb_u8(0xfb, 0xbf, 0x24)
+            } else {
+                Color::srgb_u8(108, 117, 125)
+            },
+        ))
+        .child(
+            el().key("titlebar-theme-btn")
+                .role("button")
+                .label(if s.dark {
+                    "Switch to Light Mode"
+                } else {
+                    "Switch to Dark Mode"
+                })
+                .help("Toggle dark mode")
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .on_press(|st: &mut AppState| {
+                    st.dark = !st.dark;
+                })
+                .child(track),
+        )
+        .child(ui_icon(
+            UiIcon::Moon,
+            14.0,
+            if s.dark {
+                p.brand_gold
+            } else {
+                Color::srgb_u8(108, 117, 125)
+            },
+        ))
+}
+
+fn view_titlebar(s: &AppState, p: &ThemePalette, compact: bool) -> El {
+    let zoom_pct = (s.zoom * 100.0).round() as u32;
+    let settings_active = s.nav.section == ActiveSection::Settings;
+
+    let mut wordmark = row()
+        .gap(0.0)
+        .center_y()
+        .shrink()
+        .child(text("binary").font(font::BRAND).color(p.brand_gold))
+        .child(text("lane").font(font::BRAND).color(Color::WHITE));
+    if !compact {
+        wordmark = wordmark.child(
+            el().ml(6.0)
+                .px(6.0)
+                .py(2.0)
+                .radius(4.0)
+                .fill(Color::BLACK.alpha(0.30))
+                .border(1.0, p.chrome_divider)
+                .shrink()
+                .child(
+                    text("BLDesk")
+                        .font(type_::MONO_CAPTION)
+                        .color(p.chrome_muted),
+                ),
+        );
+    }
+
+    let brand = row()
+        .gap(8.0)
+        .center_y()
+        .shrink()
+        .child(logo_icon_el(20.0))
+        .child(wordmark);
+
+    // Center Command Palette trigger pill
+    let mut pal_content = row()
+        .gap(8.0)
+        .center_y()
+        .child(ui_icon(UiIcon::Search, 14.0, p.chrome_muted))
+        .child(
+            text(if compact {
+                "Search..."
+            } else {
+                "Search servers, DNS, actions..."
+            })
+            .font(font::LABEL)
+            .color(p.chrome_muted),
+        );
+    if !compact {
+        pal_content = pal_content.child(
+            el().ml(12.0)
+                .px(6.0)
+                .py(1.5)
+                .radius(4.0)
+                .fill(Color::BLACK.alpha(0.40))
+                .border(1.0, Color::WHITE.alpha(0.14))
+                .shrink()
+                .child(text("Ctrl+K").font(font::TINY).color(p.chrome_muted)),
+        );
+    }
+
+    let palette_btn = el()
+        .key("titlebar-palette-btn")
+        .role("button")
+        .label("Search servers, DNS, actions")
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .px(12.0)
+        .py(5.0)
+        .radius(6.0)
+        .fill(Color::BLACK.alpha(0.25))
+        .border(1.0, p.chrome_divider)
+        .hover_fill(Color::BLACK.alpha(0.40))
+        .press_fill(Color::BLACK.alpha(0.50))
+        .shrink()
+        .on_press(|st: &mut AppState| {
+            handle_intent(st, AppIntent::OpenPalette);
+        })
+        .child(pal_content);
+
+    // Cohesive dark-chrome zoom segmented control (keeps zoom-out / zoom-reset / zoom-in keys)
+    let zoom_seg_btn = |key: &str, label: String, w: f32| {
+        el().key(key.to_owned())
+            .role("button")
+            .label(label.clone())
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .w(w)
+            .h(24.0)
+            .hover_fill(Color::WHITE.alpha(0.10))
+            .center()
+            .child(text(label).font(font::BADGE).color(p.chrome_muted))
+    };
+
+    let zoom_pill = row()
+        .h(26.0)
+        .radius(6.0)
+        .fill(Color::BLACK.alpha(0.25))
+        .border(1.0, p.chrome_divider)
+        .center_y()
+        .shrink()
+        .child(
+            zoom_seg_btn("zoom-out", "−".to_owned(), 24.0).on_press(|st: &mut AppState| {
+                st.zoom = step_zoom(st.zoom, ZoomAction::Out);
+            }),
+        )
+        .child(el().w(1.0).h(14.0).fill(p.chrome_divider))
+        .child(
+            zoom_seg_btn("zoom-reset", format!("{zoom_pct}%"), 44.0).on_press(
+                |st: &mut AppState| {
+                    st.zoom = step_zoom(st.zoom, ZoomAction::Reset);
+                },
+            ),
+        )
+        .child(el().w(1.0).h(14.0).fill(p.chrome_divider))
+        .child(
+            zoom_seg_btn("zoom-in", "+".to_owned(), 24.0).on_press(|st: &mut AppState| {
+                st.zoom = step_zoom(st.zoom, ZoomAction::In);
+            }),
+        );
+
+    // Profile switcher pill (or blue Connect button when unauthenticated)
+    let profile_btn = if let Some(pr) = &s.active_profile {
+        el().key("titlebar-profile-btn")
+            .role("button")
+            .label(format!("Active profile: {}", pr.name))
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .h(26.0)
+            .px(8.0)
+            .radius(6.0)
+            .fill(Color::BLACK.alpha(0.30))
+            .border(1.0, p.chrome_divider)
+            .hover_fill(Color::BLACK.alpha(0.45))
+            .center_y()
+            .shrink()
+            .on_press(|st: &mut AppState| {
+                st.shell.auth.open(!st.profiles.is_empty());
+                st.shell.enter_dialog_scope(&mut st.failures);
+            })
+            .child(
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(ui_icon(
+                        UiIcon::ShieldCheck,
+                        14.0,
+                        Color::srgb_u8(0x34, 0xd3, 0x99),
+                    ))
+                    .child(
+                        text(pr.name.clone())
+                            .font(font::LABEL)
+                            .color(p.chrome_text)
+                            .max_w(130.0)
+                            .truncate(),
+                    )
+                    .child(ui_icon(UiIcon::KeyRound, 12.0, p.chrome_muted)),
+            )
+    } else {
+        el().key("titlebar-profile-btn")
+            .role("button")
+            .label("Connect")
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .h(26.0)
+            .px(10.0)
+            .radius(6.0)
+            .fill(p.brand_blue)
+            .hover_fill(p.brand_blue_hover)
+            .center_y()
+            .shrink()
+            .on_press(|st: &mut AppState| {
+                st.shell.auth.open(!st.profiles.is_empty());
+                st.shell.enter_dialog_scope(&mut st.failures);
+            })
+            .child(
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(ui_icon(UiIcon::KeyRound, 13.0, Color::WHITE))
+                    .child(text("Connect").font(font::LABEL).color(Color::WHITE)),
+            )
     };
 
     row()
         .key("titlebar")
         .w_full()
-        .h(46.0)
+        .h(44.0)
         .shrink()
         .px(if compact { 8.0 } else { 12.0 })
-        .gap(if compact { 4.0 } else { 8.0 })
+        .gap(if compact { 6.0 } else { 8.0 })
         .center_y()
-        .fill(p.sidebar)
-        // Brand
+        .fill(p.chrome_bg)
         .child(brand)
         .child(spacer())
-        // Command Palette trigger (Ctrl+K)
-        .child(
-            secondary_btn("titlebar-palette-btn", pal_label, p).on_press(|st: &mut AppState| {
-                handle_intent(st, AppIntent::OpenPalette);
-            }),
-        )
+        .child(palette_btn)
         .child(spacer())
-        // Zoom controls (80–150%)
         .child(
             row()
-                .gap(4.0)
+                .gap(6.0)
                 .center_y()
                 .shrink()
+                .child(zoom_pill)
+                .child(profile_btn)
                 .child(
-                    secondary_btn("zoom-out", "−", p).on_press(|st: &mut AppState| {
-                        st.zoom = step_zoom(st.zoom, ZoomAction::Out);
+                    chrome_icon_btn(
+                        "titlebar-refresh-btn",
+                        "Refresh fleet",
+                        UiIcon::Refresh,
+                        p.chrome_muted,
+                        false,
+                        p,
+                    )
+                    .on_press(|st: &mut AppState| {
+                        handle_intent(st, AppIntent::RefreshFleet);
                     }),
                 )
                 .child(
-                    secondary_btn("zoom-reset", format!("{zoom_pct}%"), p).on_press(
-                        |st: &mut AppState| {
-                            st.zoom = step_zoom(st.zoom, ZoomAction::Reset);
-                        },
-                    ),
+                    chrome_icon_btn(
+                        "titlebar-help-btn",
+                        "Help",
+                        UiIcon::HelpCircle,
+                        p.chrome_muted,
+                        false,
+                        p,
+                    )
+                    .on_press(|st: &mut AppState| {
+                        handle_intent(st, AppIntent::OpenHelp("getting-started".to_owned()));
+                    }),
                 )
                 .child(
-                    secondary_btn("zoom-in", "+", p).on_press(|st: &mut AppState| {
-                        st.zoom = step_zoom(st.zoom, ZoomAction::In);
+                    chrome_icon_btn(
+                        "titlebar-settings-btn",
+                        "Settings",
+                        UiIcon::Settings,
+                        if settings_active {
+                            p.brand_gold
+                        } else {
+                            p.chrome_muted
+                        },
+                        settings_active,
+                        p,
+                    )
+                    .on_press(|st: &mut AppState| {
+                        handle_intent(st, AppIntent::Navigate(ActiveSection::Settings));
                     }),
                 ),
         )
-        // Profile switcher / Auth vault trigger
-        .child(
-            secondary_btn("titlebar-profile-btn", profile_label, p).on_press(
-                |st: &mut AppState| {
-                    st.shell.auth.open(!st.profiles.is_empty());
-                    st.shell.enter_dialog_scope(&mut st.failures);
-                },
-            ),
-        )
-        // Theme toggle
-        .child(
-            secondary_btn(
-                "titlebar-theme-btn",
-                if s.dark { "Light" } else { "Dark" },
-                p,
-            )
-            .on_press(|st: &mut AppState| {
-                st.dark = !st.dark;
-            }),
-        )
-        // Help shortcut
-        .child(
-            secondary_btn("titlebar-help-btn", "?", p).on_press(|st: &mut AppState| {
-                handle_intent(st, AppIntent::OpenHelp("getting-started".to_owned()));
-            }),
-        )
-        // Refresh
-        .child(
-            secondary_btn("titlebar-refresh-btn", "↻", p).on_press(|st: &mut AppState| {
-                handle_intent(st, AppIntent::RefreshFleet);
-            }),
-        )
 }
 
-fn view_nav_sections(s: &AppState, p: &ThemePalette) -> El {
+fn view_nav_sections(s: &AppState, p: &ThemePalette, collapsed: bool) -> El {
+    let logo_header = el().w_full().h(56.0).shrink().center().child(if collapsed {
+        logo_icon_el(19.0)
+    } else {
+        logo_full_el(28.0)
+    });
+
     let mut items = col()
         .key("nav-col-sections-scroll")
         .w_full()
@@ -1676,94 +2060,222 @@ fn view_nav_sections(s: &AppState, p: &ThemePalette) -> El {
         .padding(8.0)
         .gap(2.0);
 
-    for &sec in ActiveSection::ALL {
+    for &(sec, icon, label) in SIDEBAR_SECTIONS {
         let active = s.nav.section == sec;
-        let mut btn_row = row().w_full().gap(8.0).center_y().child(
-            text(sec.label())
-                .font(type_::LABEL)
-                .color(if active { Color::WHITE } else { p.text }),
-        );
-        if sec == ActiveSection::Servers && !s.fleet.servers.is_empty() {
-            btn_row = btn_row.child(spacer()).child(badge(
-                s.fleet.servers.len().to_string(),
-                if active { Color::WHITE } else { p.text_muted },
-                if active {
-                    Color::WHITE.alpha(0.22)
-                } else {
-                    p.surface_alt
-                },
-            ));
-        }
-        items = items.child(
-            el().key(format!("nav-sec-{}", sec.slug()))
-                .role("button")
-                .label(sec.label())
-                .focusable(true)
-                .press_on_return()
-                .cursor(Cursor::Pointer)
+        let icon_color = if active {
+            p.brand_gold
+        } else {
+            Color::srgb_u8(203, 213, 225) // slate-300
+        };
+        let label_color = if active { p.brand_gold } else { p.chrome_text };
+
+        let content = if collapsed {
+            el().w_full()
+                .center()
+                .child(ui_icon(icon, 16.0, icon_color))
+        } else {
+            let mut r = row()
                 .w_full()
-                .px(10.0)
-                .py(7.0)
-                .radius(radius::SM)
-                .fill(if active { p.accent } else { Color::TRANSPARENT })
-                .hover_fill(if active { p.accent } else { p.hover })
-                .on_press(move |st: &mut AppState| {
-                    handle_intent(st, AppIntent::Navigate(sec));
-                })
-                .child(btn_row),
-        );
+                .gap(12.0)
+                .center_y()
+                .child(ui_icon(icon, 16.0, icon_color))
+                .child(
+                    text(label)
+                        .font(if active { font::NAV_ACTIVE } else { font::NAV })
+                        .color(label_color)
+                        .shrink()
+                        .truncate(),
+                );
+            if sec == ActiveSection::Servers && !s.fleet.servers.is_empty() {
+                r = r.child(spacer()).child(
+                    el().px(6.0)
+                        .py(1.0)
+                        .radius(4.0)
+                        .fill(if active {
+                            p.brand_gold.alpha(0.20)
+                        } else {
+                            Color::BLACK.alpha(0.30)
+                        })
+                        .shrink()
+                        .child(
+                            text(s.fleet.servers.len().to_string())
+                                .font(font::BADGE)
+                                .color(if active {
+                                    p.brand_gold
+                                } else {
+                                    Color::srgb_u8(203, 213, 225)
+                                }),
+                        ),
+                );
+            }
+            r
+        };
+
+        let mut btn = el()
+            .key(format!("nav-sec-{}", sec.slug()))
+            .role("button")
+            .label(label)
+            .focusable(true)
+            .press_on_return()
+            .cursor(Cursor::Pointer)
+            .w_full()
+            .px(if collapsed { 0.0 } else { 12.0 })
+            .py(if collapsed { 10.0 } else { 9.0 })
+            .radius(6.0)
+            .fill(if active {
+                Color::WHITE.alpha(0.09)
+            } else {
+                Color::TRANSPARENT
+            })
+            .hover_fill(if active {
+                Color::WHITE.alpha(0.11)
+            } else {
+                Color::WHITE.alpha(0.06)
+            })
+            .on_press(move |st: &mut AppState| {
+                handle_intent(st, AppIntent::Navigate(sec));
+            })
+            .child(content);
+        if collapsed {
+            btn = btn.help(label);
+        }
+        items = items.child(btn);
     }
 
     let (status_color, status_label) = match s.shell.api_status {
-        ApiConnStatus::Online => (p.success, "API Online"),
-        ApiConnStatus::Checking => (p.warning, "Checking API"),
-        ApiConnStatus::Refused => (p.danger, "API refused the token"),
-        ApiConnStatus::Unreachable => (p.danger, "API not answering"),
+        ApiConnStatus::Online => (Color::srgb_u8(0x10, 0xb9, 0x81), "API Online"),
+        ApiConnStatus::Checking => (Color::srgb_u8(0xfb, 0xbf, 0x24), "Checking API"),
+        ApiConnStatus::Refused => (Color::srgb_u8(0xf4, 0x3f, 0x5e), "API refused"),
+        ApiConnStatus::Unreachable => (Color::srgb_u8(0xf4, 0x3f, 0x5e), "API offline"),
     };
 
-    let footer = col()
+    let mut footer = col()
         .w_full()
         .shrink()
         .padding(8.0)
-        .gap(6.0)
-        .child(el().w_full().h(1.0).fill(p.border_subtle))
-        .child(
-            row()
-                .w_full()
-                .px(8.0)
-                .py(4.0)
-                .gap(6.0)
-                .center_y()
-                .radius(radius::SM)
-                .fill(p.surface_alt)
-                .child(status_dot(status_color, 7.0))
-                .child(text(status_label).font(type_::LABEL).color(p.text_muted)),
-        )
-        .child(
-            secondary_btn("nav-mpanel-btn", "Open mPanel Web", p)
-                .w_full()
-                .on_press(|st: &mut AppState| {
-                    handle_intent(
-                        st,
-                        AppIntent::OpenExternalUrl("https://home.binarylane.com.au".to_owned()),
-                    );
-                }),
-        );
+        .gap(5.0)
+        .child(view_dark_mode_toggle(s, p, collapsed));
+
+    if !collapsed {
+        footer = footer
+            .child(
+                row()
+                    .w_full()
+                    .px(10.0)
+                    .py(6.0)
+                    .gap(8.0)
+                    .center_y()
+                    .radius(4.0)
+                    .fill(Color::BLACK.alpha(0.20))
+                    .child(status_dot(status_color, 7.0))
+                    .child(
+                        text(status_label)
+                            .font(font::BADGE)
+                            .color(Color::srgb_u8(203, 213, 225)),
+                    )
+                    .child(spacer())
+                    .child(ui_icon(UiIcon::Activity, 14.0, p.chrome_muted)),
+            )
+            .child(
+                el().key("nav-mpanel-btn")
+                    .role("button")
+                    .label("Open mPanel Web")
+                    .focusable(true)
+                    .press_on_return()
+                    .cursor(Cursor::Pointer)
+                    .w_full()
+                    .px(10.0)
+                    .py(6.0)
+                    .radius(4.0)
+                    .border(1.0, p.chrome_divider)
+                    .hover_fill(Color::WHITE.alpha(0.06))
+                    .center()
+                    .on_press(|st: &mut AppState| {
+                        handle_intent(
+                            st,
+                            AppIntent::OpenExternalUrl("https://home.binarylane.com.au".to_owned()),
+                        );
+                    })
+                    .child(
+                        row()
+                            .gap(6.0)
+                            .center_y()
+                            .child(
+                                text("Open mPanel Web")
+                                    .font(font::LABEL)
+                                    .color(Color::srgb_u8(203, 213, 225)),
+                            )
+                            .child(ui_icon(UiIcon::ExternalLink, 12.0, p.chrome_muted)),
+                    ),
+            )
+            .child(
+                row()
+                    .w_full()
+                    .px(6.0)
+                    .pt(2.0)
+                    .center_y()
+                    .justify_between()
+                    .child(text("BLDesk").font(font::TINY).color(p.chrome_muted))
+                    .child(
+                        text(format!("v{}", env!("CARGO_PKG_VERSION")))
+                            .font(font::TINY)
+                            .color(Color::srgb_u8(203, 213, 225)),
+                    ),
+            );
+    }
 
     col()
         .key("nav-col-sections")
-        .w(176.0)
+        .w(if collapsed { 64.0 } else { 224.0 })
         .h_full()
         .min_h(0.0)
         .shrink()
-        .fill(p.sidebar)
+        .fill(p.chrome_bg)
+        .child(logo_header)
+        .child(el().w_full().h(1.0).fill(p.chrome_divider))
         .child(items)
+        .child(el().w_full().h(1.0).fill(p.chrome_divider))
         .child(footer)
 }
 
-fn view_nav_secondary(s: &AppState, p: &ThemePalette, k: &Kit) -> El {
-    let show_sub_nav =
-        s.nav.section == ActiveSection::Servers && s.nav.selected_server_id.is_some();
+fn view_nav_secondary(s: &AppState, p: &ThemePalette, sid: i64) -> El {
+    let srv_name = s
+        .fleet
+        .server(sid)
+        .map(|srv| srv.name.clone())
+        .unwrap_or_else(|| format!("Server #{sid}"));
+
+    let header = col()
+        .w_full()
+        .shrink()
+        .padding(12.0)
+        .gap(6.0)
+        .child(
+            el().key("nav-back-all-servers")
+                .role("button")
+                .label("All Servers")
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .on_press(|st: &mut AppState| {
+                    st.nav.selected_server_id = None;
+                })
+                .child(
+                    row()
+                        .gap(4.0)
+                        .center_y()
+                        .child(ui_icon(UiIcon::ChevronLeft, 14.0, p.link))
+                        .child(text("All Servers").font(font::LABEL).color(p.link)),
+                ),
+        )
+        .child(
+            text(srv_name)
+                .font(font::CARD_TITLE)
+                .color(p.text)
+                .w_full()
+                .min_w(0.0)
+                .truncate(),
+        );
 
     let mut scroll_col = col()
         .key("nav-col-servers-scroll")
@@ -1772,129 +2284,63 @@ fn view_nav_secondary(s: &AppState, p: &ThemePalette, k: &Kit) -> El {
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .padding(8.0)
-        .gap(3.0);
+        .gap(2.0);
 
-    let mut header = col().w_full().shrink().padding(8.0).gap(6.0);
-
-    if show_sub_nav && let Some(sid) = s.nav.selected_server_id {
-        let srv_name = s
-            .fleet
-            .server(sid)
-            .map(|srv| srv.name.clone())
-            .unwrap_or_else(|| format!("Server #{sid}"));
-        header = header
-            .child(
-                secondary_btn("nav-back-all-servers", "‹ All Servers", p).on_press(
-                    |st: &mut AppState| {
-                        st.nav.selected_server_id = None;
-                    },
-                ),
-            )
-            .child(
-                text(srv_name)
-                    .font(type_::LABEL)
-                    .color(p.text)
-                    .w_full()
-                    .min_w(0.0)
-                    .truncate(),
-            );
-
-        for &tab in ServerTab::ALL {
-            let active = s.nav.server_tab == tab;
-            scroll_col = scroll_col.child(
-                el().key(format!("nav-srvtab-{}", tab.slug()))
-                    .role("button")
-                    .label(tab.label())
-                    .focusable(true)
-                    .press_on_return()
-                    .cursor(Cursor::Pointer)
-                    .w_full()
-                    .px(10.0)
-                    .py(6.0)
-                    .radius(radius::SM)
-                    .fill(if active { p.accent } else { Color::TRANSPARENT })
-                    .hover_fill(if active { p.accent } else { p.hover })
-                    .on_press(move |st: &mut AppState| {
-                        st.nav.server_tab = tab;
-                    })
-                    .child(text(tab.label()).font(type_::LABEL).color(if active {
-                        Color::WHITE
-                    } else {
-                        p.text
-                    })),
-            );
-        }
+    let inactive_fg = if p.dark {
+        Color::srgb_u8(206, 212, 218)
     } else {
-        header = header.child(
-            TextInput::new(&s.nav.sidebar_filter)
-                .placeholder("Filter servers…")
-                .width(None)
-                .on_edit(|st: &mut AppState| &mut st.nav.sidebar_filter)
-                .build(k)
-                .key("nav-server-filter"),
+        Color::srgb_u8(73, 80, 87)
+    };
+
+    for &tab in ServerTab::ALL {
+        let active = s.nav.server_tab == tab;
+        scroll_col = scroll_col.child(
+            el().key(format!("nav-srvtab-{}", tab.slug()))
+                .role("button")
+                .label(server_subtab_label(tab))
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .w_full()
+                .px(12.0)
+                .py(7.0)
+                .radius(4.0)
+                .fill(if active {
+                    p.brand_blue
+                } else {
+                    Color::TRANSPARENT
+                })
+                .hover_fill(if active {
+                    p.brand_blue_hover
+                } else if p.dark {
+                    Color::WHITE.alpha(0.06)
+                } else {
+                    Color::BLACK.alpha(0.05)
+                })
+                .on_press(move |st: &mut AppState| {
+                    st.nav.server_tab = tab;
+                })
+                .child(
+                    text(server_subtab_label(tab))
+                        .font(if active {
+                            font::SUBNAV_ACTIVE
+                        } else {
+                            font::SUBNAV
+                        })
+                        .color(if active { Color::WHITE } else { inactive_fg }),
+                ),
         );
-        let q = s.nav.sidebar_filter.text.trim().to_ascii_lowercase();
-        for srv in &s.fleet.servers {
-            if !q.is_empty() && !srv.name.to_ascii_lowercase().contains(&q) {
-                continue;
-            }
-            let active = s.nav.selected_server_id == Some(srv.id);
-            let dot_color = match srv.status.as_str() {
-                "active" => p.success,
-                "off" => p.text_dim,
-                _ => p.warning,
-            };
-            let id = srv.id;
-            scroll_col = scroll_col.child(
-                el().key(format!("nav-srv-{id}"))
-                    .role("button")
-                    .label(srv.name.clone())
-                    .focusable(true)
-                    .press_on_return()
-                    .cursor(Cursor::Pointer)
-                    .w_full()
-                    .px(8.0)
-                    .py(6.0)
-                    .radius(radius::SM)
-                    .fill(if active {
-                        p.accent_soft
-                    } else {
-                        Color::TRANSPARENT
-                    })
-                    .hover_fill(p.hover)
-                    .on_press(move |st: &mut AppState| {
-                        handle_intent(st, AppIntent::OpenServer(id, ServerTab::Overview));
-                    })
-                    .child(
-                        row()
-                            .w_full()
-                            .min_w(0.0)
-                            .gap(6.0)
-                            .center_y()
-                            .child(status_dot(dot_color, 7.0))
-                            .child(
-                                text(srv.name.clone())
-                                    .font(type_::LABEL)
-                                    .color(if active { p.accent } else { p.text })
-                                    .grow(1.0)
-                                    .min_w(0.0)
-                                    .shrink()
-                                    .truncate(),
-                            ),
-                    ),
-            );
-        }
     }
 
     col()
         .key("nav-col-servers")
-        .w(188.0)
+        .w(160.0)
         .h_full()
         .min_h(0.0)
         .shrink()
-        .fill(p.surface)
+        .fill(p.subnav)
         .child(header)
-        .child(el().w_full().h(1.0).fill(p.border_subtle))
+        .child(el().w_full().h(1.0).fill(p.border))
         .child(scroll_col)
 }
 
@@ -1908,9 +2354,14 @@ fn view_compact_nav(s: &AppState, p: &ThemePalette) -> El {
         .gap(4.0)
         .center_y()
         .flex_wrap()
-        .fill(p.sidebar);
+        .fill(p.chrome_bg);
     for &sec in ActiveSection::ALL {
         let active = s.nav.section == sec;
+        let fg = if active {
+            p.brand_gold
+        } else {
+            Color::srgb_u8(203, 213, 225)
+        };
         strip = strip.child(
             el().key(format!("compact-sec-{}", sec.slug()))
                 .role("button")
@@ -1919,24 +2370,35 @@ fn view_compact_nav(s: &AppState, p: &ThemePalette) -> El {
                 .press_on_return()
                 .cursor(Cursor::Pointer)
                 .px(8.0)
-                .py(4.0)
-                .radius(radius::SM)
-                .fill(if active { p.accent } else { p.surface_alt })
+                .py(5.0)
+                .radius(6.0)
+                .fill(if active {
+                    Color::WHITE.alpha(0.10)
+                } else {
+                    Color::TRANSPARENT
+                })
+                .hover_fill(Color::WHITE.alpha(0.07))
                 .on_press(move |st: &mut AppState| {
                     handle_intent(st, AppIntent::Navigate(sec));
                 })
-                .child(text(sec.label()).font(type_::LABEL).color(if active {
-                    Color::WHITE
-                } else {
-                    p.text
-                })),
+                .child(
+                    row()
+                        .gap(5.0)
+                        .center_y()
+                        .child(ui_icon(section_icon(sec), 13.0, fg))
+                        .child(text(sec.label()).font(font::BADGE).color(if active {
+                            p.brand_gold
+                        } else {
+                            p.chrome_text
+                        })),
+                ),
         );
     }
     col()
         .w_full()
         .shrink()
         .child(strip)
-        .child(el().w_full().h(1.0).fill(p.border))
+        .child(el().w_full().h(1.0).fill(Color::BLACK.alpha(0.30)))
 }
 
 fn view_action_tracker_bar(s: &AppState, p: &ThemePalette) -> Option<El> {
@@ -2005,7 +2467,7 @@ fn view_center(
         }
         ActiveSection::NetworkMap => {
             let win = cx.window_size();
-            let vp = [(win.0 - 380.0).max(400.0), (win.1 - 120.0).max(320.0)];
+            let vp = [(win.0 - 244.0).max(400.0), (win.1 - 120.0).max(320.0)];
             crate::views::network::view_network_map(s, p, k, vp, handle_intent)
         }
         ActiveSection::Vpcs => crate::views::network::view_vpcs(s, p, k, layer, handle_intent),
@@ -2034,7 +2496,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .h_full()
         .fill(p.bg)
         .child(view_titlebar(s, &p, compact))
-        .child(el().w_full().h(1.0).fill(p.border));
+        .child(el().w_full().h(1.0).fill(Color::BLACK.alpha(0.30)));
 
     if let Some(auth_err) = &s.shell.auth_error_banner {
         root = root.child(
@@ -2084,25 +2546,34 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .child(center),
         );
     } else {
-        root = root.child(
-            row()
-                .key("workspace-row")
-                .w_full()
+        let selected_sid = (s.nav.section == ActiveSection::Servers)
+            .then_some(s.nav.selected_server_id)
+            .flatten();
+        let has_sub_nav = selected_sid.is_some();
+
+        let mut ws = row()
+            .key("workspace-row")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .child(view_nav_sections(s, &p, has_sub_nav))
+            .child(el().w(1.0).h_full().fill(Color::BLACK.alpha(0.25)));
+
+        if let Some(sid) = selected_sid {
+            ws = ws
+                .child(view_nav_secondary(s, &p, sid))
+                .child(el().w(1.0).h_full().fill(p.border));
+        }
+
+        ws = ws.child(
+            el().key("main-viewport")
                 .grow(1.0)
+                .min_w(0.0)
+                .h_full()
                 .min_h(0.0)
-                .child(view_nav_sections(s, &p))
-                .child(el().w(1.0).h_full().fill(p.border))
-                .child(view_nav_secondary(s, &p, &k))
-                .child(el().w(1.0).h_full().fill(p.border))
-                .child(
-                    el().key("main-viewport")
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .h_full()
-                        .min_h(0.0)
-                        .child(center),
-                ),
+                .child(center),
         );
+        root = root.child(ws);
     }
 
     if let Some(bar) = view_action_tracker_bar(s, &p) {
@@ -2175,13 +2646,16 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         && !s.shell.auth.is_open
         && s.interaction_prompt.is_none()
     {
+        let create_w = (win_size.0 - 48.0).clamp(320.0, 920.0);
+        let create_h = (win_size.1 - 72.0).clamp(280.0, 740.0);
         let dlg_failures = s.failures.for_dialog(s.shell.active_dialog_token);
         let create_body = crate::views::fleet::view_create_server_body(s, cx);
-        root = root.child(shared_modal(
+        root = root.child(shared_modal_with_max_height(
             "create-server-modal",
             "Add a Cloud Server",
             p.text,
-            780.0,
+            create_w,
+            create_h,
             &p,
             &dlg_failures,
             None,

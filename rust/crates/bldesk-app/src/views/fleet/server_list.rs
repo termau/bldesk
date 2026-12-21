@@ -15,26 +15,27 @@ use bldesk_core::tags::{
     parse_tag_search, tag_name_problem, tags_of,
 };
 use rune::tok::{radius, type_};
-use rune::{Cursor, Cx, El, ScrollSpec, TextEdit, TextStyle, col, el, row, spacer, text};
+use rune::{Color, Cursor, Cx, El, ScrollSpec, TextEdit, TextStyle, col, el, row, spacer, text};
 
 use super::{
     FleetMsg, choice_chip, current_unix_ms, divider, emit, parse_hex_color, primary_ipv4,
     private_ipv4s, public_ipv4s, server_effective_status, single_line_input, status_colors,
     vpc_name,
 };
+use crate::icons::{UiIcon, distro_logo_el, ui_icon};
 use crate::state::{
     ActiveSection, AppIntent, AppState, LocalTagMutation, PendingMutation, ServerTab,
 };
 use crate::theme::{
-    ThemePalette, badge, card, empty_state, error_banner, help_link_btn, primary_btn,
-    secondary_btn, status_dot,
+    ThemePalette, badge, card, empty_state, error_banner, font, help_link_btn, page_header,
+    primary_btn, primary_icon_btn, secondary_btn, secondary_icon_btn, status_dot, status_pill,
 };
 
 /// Table (list) vs Grid card layout toggle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ServersViewMode {
-    #[default]
     Table,
+    #[default]
     Grid,
 }
 
@@ -431,84 +432,111 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         page = page.child(error_banner("Couldn't load server list", Some(err), &p));
     }
 
-    // Header row
-    page = page.child(
-        row()
-            .key("fleet-header")
-            .w_full()
-            .gap(12.0)
-            .center_y()
-            .justify_between()
-            .child(
-                col()
-                    .gap(2.0)
-                    .shrink()
-                    .child(
-                        row()
-                            .gap(8.0)
-                            .center_y()
-                            .child(
-                                text("Virtual Servers")
-                                    .role("heading")
-                                    .level(1)
-                                    .font(type_::TITLE)
-                                    .color(p.text),
-                            )
-                            .child(badge(total_label, p.text_muted, p.surface_alt)),
-                    )
-                    .child(
-                        text("Manage compute instances, view live network routes and launch instant terminals.")
-                            .font(type_::LABEL)
-                            .color(p.text_muted)
-                            .wrap(),
-                    ),
+    // Header row matching dashboard-dark.png
+    let is_table = s.fleet_ui.list.view_mode == ServersViewMode::Table;
+    let is_grid = s.fleet_ui.list.view_mode == ServersViewMode::Grid;
+    let view_toggle = row()
+        .key("fleet-view-toggle")
+        .gap(0.0)
+        .radius(6.0)
+        .fill(p.surface)
+        .border(1.0, p.border)
+        .shrink()
+        .child(
+            el().key("fleet-mode-table")
+                .role("button")
+                .label("List view")
+                .help("List view")
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .px(8.0)
+                .py(6.0)
+                .radius(5.0)
+                .fill(if is_table {
+                    p.brand_blue
+                } else {
+                    Color::TRANSPARENT
+                })
+                .hover_fill(if is_table {
+                    p.brand_blue_hover
+                } else {
+                    p.hover
+                })
+                .on_press(|st: &mut AppState| {
+                    emit(st, FleetMsg::SetViewMode(ServersViewMode::Table))
+                })
+                .child(ui_icon(
+                    UiIcon::List,
+                    14.0,
+                    if is_table { Color::WHITE } else { p.text_muted },
+                )),
+        )
+        .child(
+            el().key("fleet-mode-grid")
+                .role("button")
+                .label("Grid view")
+                .help("Grid view")
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .px(8.0)
+                .py(6.0)
+                .radius(5.0)
+                .fill(if is_grid {
+                    p.brand_blue
+                } else {
+                    Color::TRANSPARENT
+                })
+                .hover_fill(if is_grid { p.brand_blue_hover } else { p.hover })
+                .on_press(|st: &mut AppState| {
+                    emit(st, FleetMsg::SetViewMode(ServersViewMode::Grid))
+                })
+                .child(ui_icon(
+                    UiIcon::Grid,
+                    14.0,
+                    if is_grid { Color::WHITE } else { p.text_muted },
+                )),
+        );
+
+    let header_controls = row()
+        .gap(8.0)
+        .center_y()
+        .shrink()
+        .child(
+            secondary_icon_btn(
+                "fleet-open-templates",
+                UiIcon::LayoutTemplate,
+                "Templates",
+                &p,
             )
-            .child(
-                row()
-                    .gap(8.0)
-                    .center_y()
-                    .child(
-                        secondary_btn("fleet-open-templates", "Templates", &p).on_press(
-                            |st: &mut AppState| emit(st, FleetMsg::OpenTemplates),
-                        ),
-                    )
-                    .child(
-                        choice_chip(
-                            "fleet-mode-table",
-                            "List",
-                            s.fleet_ui.list.view_mode == ServersViewMode::Table,
-                            false,
-                            &p,
-                        )
-                        .on_press(|st: &mut AppState| {
-                            emit(st, FleetMsg::SetViewMode(ServersViewMode::Table))
-                        }),
-                    )
-                    .child(
-                        choice_chip(
-                            "fleet-mode-grid",
-                            "Grid",
-                            s.fleet_ui.list.view_mode == ServersViewMode::Grid,
-                            false,
-                            &p,
-                        )
-                        .on_press(|st: &mut AppState| {
-                            emit(st, FleetMsg::SetViewMode(ServersViewMode::Grid))
-                        }),
-                    )
-                    .child(
-                        primary_btn("fleet-add-server", "+ Add Server", &p).on_press(
-                            |st: &mut AppState| emit(st, FleetMsg::OpenCreateServer(None)),
-                        ),
-                    )
-                    .child(help_link_btn("fleet-help-servers", "servers", &p).on_press(
-                        |st: &mut AppState| {
-                            st.fleet_ui
-                                .pending_intents
-                                .push(AppIntent::OpenHelp("servers".to_owned()));
-                        },
-                    )),
+            .on_press(|st: &mut AppState| emit(st, FleetMsg::OpenTemplates)),
+        )
+        .child(view_toggle)
+        .child(
+            primary_icon_btn("fleet-add-server", UiIcon::Plus, "Add Server", &p)
+                .on_press(|st: &mut AppState| emit(st, FleetMsg::OpenCreateServer(None))),
+        )
+        .child(
+            help_link_btn("fleet-help-servers", "servers", &p).on_press(|st: &mut AppState| {
+                st.fleet_ui
+                    .pending_intents
+                    .push(AppIntent::OpenHelp("servers".to_owned()));
+            }),
+        );
+
+    page = page.child(
+        page_header(
+            UiIcon::Server,
+            "Virtual Servers",
+            Some(total_label),
+            Some(
+                "Manage compute instances, view live network routes and launch instant terminals.",
             ),
+            Some(header_controls),
+            &p,
+        )
+        .key("fleet-header"),
     );
 
     // Filter toolbar
@@ -622,7 +650,15 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
 
     // Loading / Empty / List / Grid
-    let compact_width = cx.window_size().0 < 1140.0;
+    let win_w = cx.window_size().0;
+    let compact_width = win_w < 1140.0;
+    let grid_cols = if win_w >= 1000.0 {
+        3
+    } else if win_w >= 680.0 {
+        2
+    } else {
+        1
+    };
     if s.fleet.loading && s.fleet.servers.is_empty() {
         page = page.child(empty_state(
             "Loading server fleet...",
@@ -655,7 +691,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 page = page.child(view_table(s, &filtered, now_ms, compact_width, &p));
             }
             ServersViewMode::Grid => {
-                page = page.child(view_grid(s, &filtered, now_ms, &p));
+                page = page.child(view_grid(s, &filtered, now_ms, grid_cols, &p));
             }
         }
     }
@@ -1014,8 +1050,8 @@ fn view_table(
     let mut header = row()
         .key("fleet-table-header")
         .w_full()
-        .px(12.0)
-        .py(8.0)
+        .px(14.0)
+        .py(9.0)
         .gap(8.0)
         .fill(p.surface_alt)
         .child(
@@ -1023,7 +1059,7 @@ fn view_table(
                 .grow(1.4)
                 .shrink()
                 .min_w(140.0)
-                .child(text("Server").font(type_::LABEL).color(p.text_muted)),
+                .child(text("SERVER").font(font::TINY).color(p.text_dim)),
         );
     if compact {
         header = header
@@ -1031,47 +1067,47 @@ fn view_table(
                 col()
                     .w(150.0)
                     .shrink()
-                    .child(text("IP / VPC").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("IP / VPC").font(font::TINY).color(p.text_dim)),
             )
             .child(
                 col()
                     .w(118.0)
                     .shrink()
-                    .child(text("Config").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("CONFIG").font(font::TINY).color(p.text_dim)),
             )
             .child(
                 row()
-                    .w(104.0)
+                    .w(112.0)
                     .shrink()
                     .justify_end()
-                    .child(text("Actions").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("ACTIONS").font(font::TINY).color(p.text_dim)),
             );
     } else {
         header = header
             .child(
                 col()
-                    .w(136.0)
+                    .w(144.0)
                     .shrink()
-                    .child(text("Public IP").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("PUBLIC IP").font(font::TINY).color(p.text_dim)),
             )
             .child(
                 col()
                     .w(118.0)
                     .shrink()
-                    .child(text("Private / VPC").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("PRIVATE / VPC").font(font::TINY).color(p.text_dim)),
             )
             .child(
                 col()
-                    .w(124.0)
+                    .w(130.0)
                     .shrink()
-                    .child(text("Configuration").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("CONFIGURATION").font(font::TINY).color(p.text_dim)),
             )
             .child(
                 row()
-                    .w(150.0)
+                    .w(166.0)
                     .shrink()
                     .justify_end()
-                    .child(text("Actions").font(type_::LABEL).color(p.text_muted)),
+                    .child(text("ACTIONS").font(font::TINY).color(p.text_dim)),
             );
     }
     table = table.child(header).child(divider(p.border));
@@ -1089,18 +1125,23 @@ fn view_table(
         let mut name_meta = row()
             .w_full()
             .min_w(0.0)
-            .gap(6.0)
+            .gap(8.0)
             .center_y()
-            .child(status_dot(tone_fg, 8.0))
+            .child(distro_logo_el(srv.image.distribution.as_deref(), 20.0))
             .child(
                 text(srv.name.clone())
                     .font(TextStyle::new(13.0, 600.0))
-                    .color(p.accent)
+                    .color(p.link)
                     .shrink()
                     .truncate()
                     .help(srv.name.clone()),
             );
-        name_meta = name_meta.child(badge(status.label.clone(), tone_fg, tone_bg));
+        name_meta = name_meta.child(status_pill(
+            status.label.clone(),
+            tone_fg,
+            tone_bg,
+            tone_fg.alpha(0.35),
+        ));
         let alert_below = if compact {
             alert_pill(id, s, p)
         } else {
@@ -1151,22 +1192,32 @@ fn view_table(
             );
 
         let mut acts = row()
-            .w(if compact { 104.0 } else { 150.0 })
+            .w(if compact { 112.0 } else { 166.0 })
             .shrink()
             .gap(4.0)
             .center_y()
             .justify_end()
             .child(
-                primary_btn(format!("srv-{id}-ssh"), "SSH", p)
+                primary_icon_btn(format!("srv-{id}-ssh"), UiIcon::Terminal, "SSH", p)
                     .on_press(move |st: &mut AppState| emit(st, FleetMsg::OpenSsh(id))),
             );
         if !compact {
             if eff == "active" {
                 acts = acts
                     .child(
-                        secondary_btn(format!("srv-{id}-reboot"), "↻", p)
+                        el().key(format!("srv-{id}-reboot"))
+                            .role("button")
                             .help("Reboot")
                             .label(format!("Reboot {}", srv.name))
+                            .focusable(true)
+                            .press_on_return()
+                            .cursor(Cursor::Pointer)
+                            .size(28.0, 28.0)
+                            .radius(6.0)
+                            .fill(p.surface)
+                            .border(1.0, p.border)
+                            .hover_fill(p.hover)
+                            .center()
                             .on_press(move |st: &mut AppState| {
                                 emit(
                                     st,
@@ -1175,12 +1226,23 @@ fn view_table(
                                         action_type: "reboot",
                                     },
                                 )
-                            }),
+                            })
+                            .child(ui_icon(UiIcon::RotateCw, 13.0, p.text_muted)),
                     )
                     .child(
-                        secondary_btn(format!("srv-{id}-shutdown"), "⏻", p)
+                        el().key(format!("srv-{id}-shutdown"))
+                            .role("button")
                             .help("Shutdown")
                             .label(format!("Shutdown {}", srv.name))
+                            .focusable(true)
+                            .press_on_return()
+                            .cursor(Cursor::Pointer)
+                            .size(28.0, 28.0)
+                            .radius(6.0)
+                            .fill(p.surface)
+                            .border(1.0, p.border)
+                            .hover_fill(p.danger_soft)
+                            .center()
                             .on_press(move |st: &mut AppState| {
                                 emit(
                                     st,
@@ -1189,7 +1251,8 @@ fn view_table(
                                         action_type: "shutdown",
                                     },
                                 )
-                            }),
+                            })
+                            .child(ui_icon(UiIcon::Power, 13.0, p.text_muted)),
                     );
             } else if eff == "off" {
                 acts = acts.child(
@@ -1354,26 +1417,38 @@ fn view_table(
     table
 }
 
-fn view_grid(s: &AppState, servers: &[&Server], now_ms: i64, p: &ThemePalette) -> El {
-    let mut grid_col = col().key("fleet-grid").w_full().gap(12.0);
-    for (row_idx, chunk) in servers.chunks(2).enumerate() {
+fn view_grid(s: &AppState, servers: &[&Server], now_ms: i64, cols: usize, p: &ThemePalette) -> El {
+    let mut grid_col = col().key("fleet-grid").w_full().gap(14.0);
+    for (row_idx, chunk) in servers.chunks(cols.max(1)).enumerate() {
         let mut r = row()
             .key(format!("fleet-grid-row-{row_idx}"))
             .w_full()
-            .gap(12.0);
+            .gap(14.0);
         for srv in chunk {
             let id = srv.id;
             let eff = server_effective_status(srv, &s.fleet, now_ms);
             let status = describe_status(Some(eff));
             let (tone_fg, tone_bg) = status_colors(status.tone, p);
-            let pub_ip = primary_ipv4(srv).unwrap_or("None");
+            let pub_ip_opt = primary_ipv4(srv);
+            let pub_ip = pub_ip_opt.unwrap_or("None");
             let priv_ips = private_ipv4s(srv);
             let ram_gb = srv.memory as f64 / 1024.0;
+            let own_tags = tags_of(&s.tags, id);
 
-            let mut c = card(p)
+            let mut c = col()
                 .key(format!("fleet-card-{id}"))
                 .grow(1.0)
                 .min_w(0.0)
+                .padding(16.0)
+                .gap(10.0)
+                .radius(radius::MD)
+                .fill(p.surface)
+                .border(1.0, p.border)
+                .hover_fill(if p.dark {
+                    Color::srgb_u8(48, 54, 60)
+                } else {
+                    Color::srgb_u8(252, 253, 254)
+                })
                 .cursor(Cursor::Pointer)
                 .on_press(move |st: &mut AppState| {
                     emit(
@@ -1398,34 +1473,82 @@ fn view_grid(s: &AppState, servers: &[&Server], now_ms: i64, p: &ThemePalette) -
                     row()
                         .w_full()
                         .min_w(0.0)
-                        .gap(8.0)
+                        .gap(10.0)
                         .center_y()
-                        .justify_between()
+                        .child(distro_logo_el(srv.image.distribution.as_deref(), 26.0))
                         .child(
                             col()
                                 .grow(1.0)
                                 .shrink()
                                 .min_w(0.0)
-                                .gap(1.0)
+                                .gap(2.0)
                                 .child(
                                     text(srv.name.clone())
                                         .font(TextStyle::new(14.0, 600.0))
-                                        .color(p.accent)
+                                        .color(p.link)
+                                        .w_full()
+                                        .min_w(0.0)
                                         .truncate()
                                         .help(srv.name.clone()),
                                 )
                                 .child(
                                     text(format!("#{id}"))
                                         .font(TextStyle::new(11.0, 400.0).mono())
-                                        .color(p.text_muted),
+                                        .color(p.text_dim),
                                 ),
                         )
-                        .child(badge(status.label.clone(), tone_fg, tone_bg)),
-                )
-                .child(render_tag_pills(id, s, p));
+                        .child(status_pill(
+                            status.label.clone(),
+                            tone_fg,
+                            tone_bg,
+                            tone_fg.alpha(0.35),
+                        )),
+                );
 
+            if !own_tags.is_empty() {
+                c = c.child(render_tag_pills(id, s, p));
+            }
             if let Some(pill) = alert_pill(id, s, p) {
                 c = c.child(pill);
+            }
+
+            let mut ip_row = row().w_full().center_y().justify_between().gap(6.0).child(
+                text(pub_ip.to_owned())
+                    .font(TextStyle::new(12.0, 400.0).mono())
+                    .color(p.text)
+                    .min_w(0.0)
+                    .shrink()
+                    .truncate(),
+            );
+            if let Some(ip_str) = pub_ip_opt {
+                let ip_cl = ip_str.to_owned();
+                ip_row = ip_row.child(
+                    el().key(format!("fleet-card-{id}-copy-ip"))
+                        .role("button")
+                        .label(format!("Copy {ip_str}"))
+                        .help(format!("Copy {ip_str}"))
+                        .focusable(true)
+                        .press_on_return()
+                        .cursor(Cursor::Pointer)
+                        .size(24.0, 24.0)
+                        .radius(5.0)
+                        .hover_fill(p.hover)
+                        .center()
+                        .on_press(move |st: &mut AppState| {
+                            emit(st, FleetMsg::CopyIp(ip_cl.clone()))
+                        })
+                        .child(ui_icon(UiIcon::Copy, 13.0, p.text_muted)),
+                );
+            }
+
+            let mut ip_block = col().w_full().gap(2.0).child(ip_row);
+            if !priv_ips.is_empty() {
+                ip_block = ip_block.child(
+                    text(priv_ips.join(", "))
+                        .font(TextStyle::new(10.5, 400.0).mono())
+                        .color(p.text_dim)
+                        .truncate(),
+                );
             }
 
             c = c
@@ -1433,41 +1556,16 @@ fn view_grid(s: &AppState, servers: &[&Server], now_ms: i64, p: &ThemePalette) -
                 .child(
                     row()
                         .w_full()
-                        .gap(10.0)
+                        .gap(8.0)
                         .py(6.0)
                         .child(spec_cell("CPU", format!("{} vCPU", srv.vcpus), p))
                         .child(spec_cell("RAM", format!("{ram_gb:.0} GB"), p))
                         .child(spec_cell("DISK", format!("{} GB", srv.disk), p)),
                 )
                 .child(divider(p.border_subtle))
-                .child(
-                    col()
-                        .gap(3.0)
-                        .child(
-                            text(format!("Public IP: {pub_ip}"))
-                                .font(TextStyle::new(11.5, 400.0).mono())
-                                .color(p.text),
-                        )
-                        .child(if !priv_ips.is_empty() || srv.vpc_id.is_some() {
-                            let label = if srv.vpc_id.is_some() {
-                                "VPC IP"
-                            } else {
-                                "Private IP"
-                            };
-                            let vals = if priv_ips.is_empty() {
-                                "None".to_owned()
-                            } else {
-                                priv_ips.join(", ")
-                            };
-                            text(format!("{label}: {vals}"))
-                                .font(TextStyle::new(11.5, 400.0).mono())
-                                .color(p.text_muted)
-                        } else {
-                            text(format!("Region: {}", srv.region.name))
-                                .font(type_::LABEL)
-                                .color(p.text_muted)
-                        }),
-                )
+                .child(ip_block)
+                .child(spacer())
+                .child(divider(p.border_subtle))
                 .child(
                     row()
                         .w_full()
@@ -1475,36 +1573,23 @@ fn view_grid(s: &AppState, servers: &[&Server], now_ms: i64, p: &ThemePalette) -
                         .justify_between()
                         .child(
                             text(srv.region.name.clone())
-                                .font(type_::LABEL)
+                                .font(font::SMALL)
                                 .color(p.text_muted),
                         )
                         .child(
-                            row()
-                                .gap(6.0)
-                                .child(
-                                    primary_btn(format!("fleet-card-{id}-ssh"), "SSH", p).on_press(
-                                        move |st: &mut AppState| emit(st, FleetMsg::OpenSsh(id)),
-                                    ),
-                                )
-                                .child(
-                                    secondary_btn(format!("fleet-card-{id}-menu"), "⋯", p)
-                                        .on_press(move |st: &mut AppState| {
-                                            emit(
-                                                st,
-                                                FleetMsg::OpenContextMenu {
-                                                    server_id: id,
-                                                    x: 0.0,
-                                                    y: 0.0,
-                                                },
-                                            )
-                                        }),
-                                ),
+                            primary_icon_btn(
+                                format!("fleet-card-{id}-ssh"),
+                                UiIcon::Terminal,
+                                "SSH",
+                                p,
+                            )
+                            .on_press(move |st: &mut AppState| emit(st, FleetMsg::OpenSsh(id))),
                         ),
                 );
             r = r.child(c);
         }
-        if chunk.len() == 1 {
-            r = r.child(el().grow(1.0));
+        for _ in chunk.len()..cols {
+            r = r.child(el().grow(1.0).min_w(0.0));
         }
         grid_col = grid_col.child(r);
     }
@@ -1515,13 +1600,9 @@ fn spec_cell(label: &'static str, value: String, p: &ThemePalette) -> El {
     col()
         .grow(1.0)
         .center()
-        .gap(1.0)
-        .child(
-            text(label)
-                .font(TextStyle::new(10.0, 500.0))
-                .color(p.text_dim),
-        )
-        .child(text(value).font(type_::LABEL).color(p.text))
+        .gap(2.0)
+        .child(text(label).font(font::TINY).color(p.text_dim))
+        .child(text(value).font(TextStyle::new(12.5, 600.0)).color(p.text))
 }
 
 fn view_context_menu(srv: &Server, s: &AppState, now_ms: i64, p: &ThemePalette) -> El {

@@ -13,7 +13,7 @@ use bldesk_core::firewall::{
     describe_firewall_rule, diff_lines, insert_rule, is_ipv4_or_range, mpanel_text,
     read_imported_rules, rule_count, rule_limit_note, rules_allowed, split_list,
 };
-use rune::tok::{radius, type_};
+use rune::tok::type_;
 use rune::{Align, Color, Cursor, El, TextEdit, col, el, row, spacer, text};
 use rune_kit::{
     Badge, BadgeVariant, Button, ButtonVariant, Callout, CalloutVariant, ControlSize, Kit, Select,
@@ -21,6 +21,7 @@ use rune_kit::{
     TextInput,
 };
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState};
 use crate::theme::{self, ThemePalette};
 use crate::views::network::firewall_matrix::{self, FirewallMatrixState};
@@ -719,47 +720,50 @@ pub fn view(
 ) -> El {
     let fw = &state.network.firewall;
     let mode_switcher = row()
-        .gap(2.0)
-        .padding(2.0)
-        .radius(radius::SM)
-        .fill(p.surface_alt)
+        .gap(0.0)
+        .radius(6.0)
+        .fill(p.surface)
         .border(1.0, p.border)
+        .clip_rounded(6.0)
+        .shrink()
         .child(mode_btn(
             "fw-mode-server",
+            UiIcon::Server,
             "Server",
             fw.mode == FirewallMode::Server,
             p,
             |app| app.network.firewall.mode = FirewallMode::Server,
         ))
+        .child(el().w(1.0).h(26.0).fill(p.border))
         .child(mode_btn(
             "fw-mode-matrix",
+            UiIcon::Grid,
             "Fleet matrix",
             fw.mode == FirewallMode::Matrix,
             p,
             |app| app.network.firewall.mode = FirewallMode::Matrix,
         ));
 
-    let header = row()
-        .key("fw-header")
-        .w_full()
-        .gap(10.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
-        .child(
-            theme::section_header(
-                "Cloud Network Firewall",
-                Some("Hardware edge packet filtering evaluated before traffic reaches your VM."),
-                p,
-            )
-            .grow(1.0)
-            .min_w(200.0),
-        )
+        .shrink()
         .child(mode_switcher)
         .child(theme::help_link_btn("fw-help", "firewall", p).on_press(
             move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("firewall".to_owned()));
             },
         ));
+
+    let header = theme::page_header(
+        UiIcon::Shield,
+        "Cloud Network Firewall",
+        None,
+        Some("Hardware edge packet filtering evaluated before traffic reaches your VM."),
+        Some(right_controls),
+        p,
+    )
+    .key("fw-header");
 
     let mut page = col()
         .key("fw-page")
@@ -784,26 +788,37 @@ pub fn view(
 
 fn mode_btn(
     key: &'static str,
+    icon: UiIcon,
     label: &'static str,
     active: bool,
     p: &ThemePalette,
     on_press: fn(&mut AppState),
 ) -> El {
-    let bg = if active { p.accent } else { Color::TRANSPARENT };
-    let fg = if active { Color::WHITE } else { p.text_muted };
+    let bg = if active { p.brand_blue } else { p.surface };
+    let fg = if active { Color::WHITE } else { p.text };
+    let icon_col = if active { Color::WHITE } else { p.text_muted };
     el().key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .press_on_return()
         .cursor(Cursor::Pointer)
-        .px(10.0)
-        .py(4.0)
-        .radius(radius::SM)
+        .px(11.0)
+        .py(6.0)
         .fill(bg)
-        .hover_fill(if active { p.accent } else { p.hover })
+        .hover_fill(if active {
+            p.brand_blue_hover
+        } else {
+            p.surface_alt
+        })
         .on_press(on_press)
-        .child(text(label).font(type_::LABEL).color(fg))
+        .child(
+            row()
+                .gap(6.0)
+                .center_y()
+                .child(ui_icon(icon, 13.5, icon_col))
+                .child(text(label).font(type_::LABEL).color(fg)),
+        )
 }
 
 fn view_server_mode(
@@ -864,39 +879,48 @@ fn view_server_mode(
         .flex_wrap()
         .child(server_picker)
         .child(
-            Button::new("Clone")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .disabled(fw.base_rules.is_empty() || dirty)
-                .on_press(|app: &mut AppState| {
+            theme::secondary_icon_btn("fw-clone-btn", UiIcon::Copy, "Clone", p)
+                .opacity(if fw.base_rules.is_empty() || dirty {
+                    0.5
+                } else {
+                    1.0
+                })
+                .on_press(move |app: &mut AppState| {
+                    if app.network.firewall.base_rules.is_empty() || app.network.firewall.is_dirty()
+                    {
+                        return;
+                    }
                     let st = &mut app.network.firewall;
                     st.clone_open = !st.clone_open;
                     st.import_open = false;
                     st.clone_error = None;
-                })
-                .build(k)
-                .key("fw-clone-btn"),
+                }),
         )
         .child(
-            Button::new("Import")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .disabled(dirty)
-                .on_press(|app: &mut AppState| {
+            theme::secondary_icon_btn("fw-import-btn", UiIcon::Download, "Import", p)
+                .opacity(if dirty { 0.5 } else { 1.0 })
+                .on_press(move |app: &mut AppState| {
+                    if app.network.firewall.is_dirty() {
+                        return;
+                    }
                     let st = &mut app.network.firewall;
                     st.import_open = !st.import_open;
                     st.clone_open = false;
                     st.import_error = None;
-                })
-                .build(k)
-                .key("fw-import-btn"),
+                }),
         )
         .child(
-            Button::new("Export")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .disabled(fw.base_rules.is_empty() || dirty)
+            theme::secondary_icon_btn("fw-export-btn", UiIcon::ExternalLink, "Export", p)
+                .opacity(if fw.base_rules.is_empty() || dirty {
+                    0.5
+                } else {
+                    1.0
+                })
                 .on_press(move |app: &mut AppState| {
+                    if app.network.firewall.base_rules.is_empty() || app.network.firewall.is_dirty()
+                    {
+                        return;
+                    }
                     let json = app.network.firewall.export_json();
                     on_intent(
                         app,
@@ -905,26 +929,31 @@ fn view_server_mode(
                             contents: json.into_bytes(),
                         },
                     );
-                })
-                .build(k)
-                .key("fw-export-btn"),
+                }),
         )
         .child(
-            Button::new(if fw.adding {
-                "Close Form"
+            theme::primary_icon_btn(
+                "fw-add-rule",
+                if fw.adding { UiIcon::X } else { UiIcon::Plus },
+                if fw.adding { "Close Form" } else { "Add Rule" },
+                p,
+            )
+            .opacity(if (at_limit || dirty) && !fw.adding {
+                0.5
             } else {
-                "+ Add Rule"
+                1.0
             })
-            .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
-            .disabled((at_limit || dirty) && !fw.adding)
-            .on_press(|app: &mut AppState| {
+            .on_press(move |app: &mut AppState| {
                 let st = &mut app.network.firewall;
+                let blocked = (st.next_rules().len() + 1 > rules_allowed(st.base_rules.len())
+                    || st.is_dirty())
+                    && !st.adding;
+                if blocked {
+                    return;
+                }
                 st.adding = !st.adding;
                 st.add_error = None;
-            })
-            .build(k)
-            .key("fw-add-rule"),
+            }),
         )
         .child(spacer())
         .child(
@@ -953,11 +982,13 @@ fn view_server_mode(
                 .key("fw-discard"),
         )
         .child(
-            Button::new("Save changes")
-                .variant(ButtonVariant::Contrast)
-                .control_size(ControlSize::Small)
-                .disabled(!can_save)
+            theme::primary_icon_btn("fw-save-changes", UiIcon::Check, "Save changes", p)
+                .opacity(if can_save { 1.0 } else { 0.45 })
                 .on_press(move |app: &mut AppState| {
+                    if !app.network.firewall.is_dirty() || app.network.firewall.problem_count() > 0
+                    {
+                        return;
+                    }
                     let profile = app.active_profile_id();
                     match app
                         .network
@@ -978,9 +1009,7 @@ fn view_server_mode(
                         }
                         Err(e) => app.network.firewall.last_status = Some(e),
                     }
-                })
-                .build(k)
-                .key("fw-save-changes"),
+                }),
         )
         .child(
             Button::new("Disable Firewall")
@@ -1200,21 +1229,16 @@ fn view_server_mode(
                             .grow(1.2)
                             .min_w(100.0),
                     )
-                    .child(
-                        row().w(78.0).justify_end().child(
-                            Button::new("Edit rules")
-                                .variant(ButtonVariant::Contrast)
-                                .control_size(ControlSize::Mini)
-                                .on_press(move |app: &mut AppState| {
-                                    let rules = app.fleet.server_firewalls.get(&srv_id).cloned();
-                                    app.network
-                                        .firewall
-                                        .sync_from_fleet(Some(srv_id), rules.as_deref());
-                                })
-                                .build(k)
-                                .key("fw-sync-edit-btn"),
+                    .child(row().w(84.0).justify_end().child(
+                        theme::secondary_btn("fw-sync-edit-btn", "Edit rules", p).on_press(
+                            move |app: &mut AppState| {
+                                let rules = app.fleet.server_firewalls.get(&srv_id).cloned();
+                                app.network
+                                    .firewall
+                                    .sync_from_fleet(Some(srv_id), rules.as_deref());
+                            },
                         ),
-                    ),
+                    )),
             );
         for (idx, r) in api_rules.iter().enumerate() {
             let core = FirewallViewState::api_to_core(r);
@@ -1224,10 +1248,10 @@ fn view_server_mode(
                 .map(|v| v.join(", "))
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "all".to_owned());
-            let act_variant = if core.action == RuleAction::Accept {
-                BadgeVariant::Success
+            let act_pill = if core.action == RuleAction::Accept {
+                theme::status_pill("accept", p.success, p.success_soft, p.success_border)
             } else {
-                BadgeVariant::Danger
+                theme::status_pill("drop", p.danger, p.danger_soft, p.danger_border)
             };
             preview = preview.child(
                 row()
@@ -1269,13 +1293,7 @@ fn view_server_mode(
                             .color(p.text)
                             .w(64.0),
                     )
-                    .child(
-                        el().w(72.0).child(
-                            Badge::new(core.action.as_str().to_ascii_uppercase())
-                                .variant(act_variant)
-                                .build(k),
-                        ),
-                    )
+                    .child(el().w(72.0).child(act_pill))
                     .child(
                         text(core.description.unwrap_or_else(|| "—".to_owned()))
                             .font(k.ty.small)
@@ -1284,7 +1302,7 @@ fn view_server_mode(
                             .min_w(100.0)
                             .truncate(),
                     )
-                    .child(el().w(78.0)),
+                    .child(el().w(84.0)),
             );
         }
         return body.child(info_line).child(preview);

@@ -13,9 +13,10 @@ use rune::tok::{radius, type_};
 use rune::{Cursor, El, ScrollSpec, TextEdit, col, el, row, spacer, text};
 use rune_kit::{Case, Kit, Markdown, SegmentedControl, TextInput, markdown};
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState};
 use crate::theme::{
-    ThemePalette, badge, card, error_banner, help_link_btn, primary_btn, secondary_btn,
+    ThemePalette, badge, card, error_banner, help_link_btn, page_header, secondary_btn,
 };
 
 const ASK_ERROR: &str = "Couldn't reach BinaryLane help. Your local help results are below.";
@@ -155,31 +156,10 @@ pub fn view(
         HelpTab::Docs => 0,
         HelpTab::Ask => 1,
     };
-    let header = row()
-        .w_full()
-        .gap(12.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .gap(2.0)
-                .child(
-                    text("Help & Ask BinaryLane")
-                        .role("heading")
-                        .level(2)
-                        .font(type_::TITLE)
-                        .color(p.text),
-                )
-                .child(
-                    text(
-                        "Your guide to BLDesk, with answers from BinaryLane’s published articles.",
-                    )
-                    .font(type_::LABEL)
-                    .color(p.text_muted),
-                ),
-        )
+        .shrink()
         .child(
             SegmentedControl::new(&["Local Docs (34)", "Ask BinaryLane"], Some(tab_idx))
                 .fit()
@@ -200,6 +180,15 @@ pub fn view(
                 st.shell.help.query = TextEdit::new("");
             }),
         );
+
+    let header = page_header(
+        UiIcon::HelpCircle,
+        "Help & Ask BinaryLane",
+        None,
+        Some("Your guide to BLDesk, with answers from BinaryLane’s published articles."),
+        Some(right_controls),
+        p,
+    );
 
     // Search + topic index sidebar
     let mut topic_scroll = col()
@@ -268,41 +257,65 @@ pub fn view(
         .fill(p.surface)
         .border(1.0, p.border)
         .child(
-            TextInput::new(&h.query)
-                .placeholder("e.g. port 22 unreachable")
-                .width(None)
-                .on_edit(|st: &mut AppState| {
-                    st.shell.help.show_all_hits = false;
-                    &mut st.shell.help.query
-                })
-                .build(k)
-                .key("help-search-input"),
+            text("Search help")
+                .font(crate::theme::font::LABEL)
+                .color(p.text),
         )
         .child(
-            primary_btn("help-ask-submit", "Search / Ask", p)
+            row()
                 .w_full()
-                .on_press(move |st: &mut AppState| {
-                    let q = st.shell.help.query.text.trim().to_owned();
-                    if q.is_empty() {
-                        return;
-                    }
-                    if looks_like_secret(&q) {
-                        st.shell.help.ask_status = AskStatus::SecretBlocked;
-                        st.shell.help.tab = HelpTab::Ask;
-                        return;
-                    }
-                    st.shell.help.record_recent(&q);
-                    st.shell.help.tab = HelpTab::Ask;
-                    st.shell.help.ask_status = AskStatus::Loading;
-                    on_intent(st, AppIntent::AskHelp(q));
-                }),
+                .gap(6.0)
+                .center_y()
+                .child(
+                    TextInput::new(&h.query)
+                        .placeholder("e.g. port 22 unreachable")
+                        .width(None)
+                        .on_edit(|st: &mut AppState| {
+                            st.shell.help.show_all_hits = false;
+                            &mut st.shell.help.query
+                        })
+                        .build(k)
+                        .key("help-search-input")
+                        .grow(1.0),
+                )
+                .child(
+                    el().key("help-ask-submit")
+                        .role("button")
+                        .label("Search / Ask")
+                        .focusable(true)
+                        .press_on_return()
+                        .cursor(Cursor::Pointer)
+                        .size(30.0, 30.0)
+                        .radius(6.0)
+                        .fill(p.brand_blue)
+                        .hover_fill(p.brand_blue_hover)
+                        .center()
+                        .shrink()
+                        .on_press(move |st: &mut AppState| {
+                            let q = st.shell.help.query.text.trim().to_owned();
+                            if q.is_empty() {
+                                return;
+                            }
+                            if looks_like_secret(&q) {
+                                st.shell.help.ask_status = AskStatus::SecretBlocked;
+                                st.shell.help.tab = HelpTab::Ask;
+                                return;
+                            }
+                            st.shell.help.record_recent(&q);
+                            st.shell.help.tab = HelpTab::Ask;
+                            st.shell.help.ask_status = AskStatus::Loading;
+                            on_intent(st, AppIntent::AskHelp(q));
+                        })
+                        .child(ui_icon(UiIcon::Search, 14.0, rune::Color::WHITE)),
+                ),
         )
         .child(
             text("Search text goes to BinaryLane help. Leave out names, addresses, IDs, tokens and ticket text.")
-                .font(type_::LABEL)
+                .font(crate::theme::font::TINY)
                 .color(p.text_dim)
                 .wrap(),
         )
+        .child(el().w_full().h(1.0).fill(p.border_subtle))
         .child(topic_scroll);
 
     // Main content pane
@@ -543,6 +556,8 @@ pub fn view(
 
         let article = card(p)
             .key(format!("help-article-{}", page.slug))
+            .padding(24.0)
+            .gap(12.0)
             .child(meta)
             .child(
                 Markdown::new(display_body.to_owned())
@@ -554,29 +569,57 @@ pub fn view(
                     .key(format!("help-md-{}", page.slug)),
             );
 
-        // Outline ("On this page")
-        let mut outline = col()
-            .w_full()
-            .gap(4.0)
-            .pt(8.0)
-            .child(el().w_full().h(1.0).fill(p.border_subtle))
-            .child(text("On this page").font(type_::SECTION).color(p.text_dim));
-        let mut links_row = row().w_full().gap(6.0).flex_wrap();
+        reader = reader.child(article);
+    }
+
+    let mut body_row = row()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .gap(14.0)
+        .child(aside)
+        .child(reader);
+
+    // Right-hand "On this page" TOC column matching help-light.png / help-dark.png
+    if h.tab == HelpTab::Docs
+        && query_str.is_empty()
+        && let Some(page) = active_page
+    {
+        let mut toc = col()
+            .key("help-toc-col")
+            .w(176.0)
+            .shrink()
+            .pt(6.0)
+            .gap(6.0)
+            .child(
+                text("On this page")
+                    .font(crate::theme::font::LABEL)
+                    .color(p.text),
+            );
         for hd in page.headings.iter().filter(|hd| hd.level > 1) {
             let anchor_id = hd.id.clone();
             let hd_text = hd.text.clone();
-            links_row = links_row.child(
-                secondary_btn(format!("help-anchor-{}", hd.id), hd_text, p).on_press(
-                    move |st: &mut AppState| {
+            toc = toc.child(
+                el().key(format!("help-anchor-{}", hd.id))
+                    .role("link")
+                    .label(hd_text.clone())
+                    .focusable(true)
+                    .press_on_return()
+                    .cursor(Cursor::Pointer)
+                    .on_press(move |st: &mut AppState| {
                         st.nav.active_help_anchor = Some(anchor_id.clone());
                         st.shell.help.last_link_note =
                             Some(format!("Jumped to section: #{anchor_id}"));
-                    },
-                ),
+                    })
+                    .child(
+                        text(hd_text)
+                            .font(crate::theme::font::SMALL)
+                            .color(p.link)
+                            .wrap(),
+                    ),
             );
         }
-        outline = outline.child(links_row);
-        reader = reader.child(article).child(outline);
+        body_row = body_row.child(toc);
     }
 
     col()
@@ -584,16 +627,9 @@ pub fn view(
         .w_full()
         .h_full()
         .min_h(0.0)
-        .padding(16.0)
+        .padding(18.0)
         .gap(12.0)
+        .fill(p.bg)
         .child(header)
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .gap(12.0)
-                .child(aside)
-                .child(reader),
-        )
+        .child(body_row)
 }

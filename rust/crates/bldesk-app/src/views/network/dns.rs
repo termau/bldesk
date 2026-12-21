@@ -11,10 +11,10 @@ use bldesk_core::firewall::diff::{DnsRecordLike, describe_dns_record};
 use rune::tok::{radius, type_};
 use rune::{Cursor, El, TextEdit, col, el, row, spacer, text};
 use rune_kit::{
-    Badge, BadgeVariant, Button, ButtonVariant, ControlSize, Kit, Select, SelectOption,
-    SelectState, TextInput,
+    Button, ButtonVariant, ControlSize, Kit, Select, SelectOption, SelectState, TextInput,
 };
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, PendingMutation};
 use crate::theme::{self, ThemePalette};
 
@@ -155,25 +155,12 @@ pub fn view(
         .filter(|name| state.fleet.domains.iter().any(|d| d.name == *name))
         .or_else(|| filtered.first().map(|d| d.name.clone()));
 
-    let header = row()
-        .key("dns-header")
-        .w_full()
-        .gap(10.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
+        .shrink()
         .child(
-            theme::section_header(
-                "DNS Zones & Domains",
-                Some("Manage authoritative DNS records across anycast nameservers with instant propagation."),
-                p,
-            )
-            .grow(1.0)
-            .min_w(200.0),
-        )
-        .child(
-            Button::new("Flush DNS Cache")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
+            theme::secondary_icon_btn("dns-flush-cache", UiIcon::Refresh, "Flush DNS Cache", p)
                 .on_press(move |app: &mut AppState| {
                     on_intent(
                         app,
@@ -182,31 +169,46 @@ pub fn view(
                         ),
                     );
                     on_intent(app, AppIntent::RefreshFleet);
-                })
-                .build(k)
-                .key("dns-flush-cache"),
+                }),
         )
         .child(
-            Button::new(if st.add_zone_open {
-                "Close"
-            } else {
-                "+ Add Zone"
-            })
-            .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
+            theme::primary_icon_btn(
+                "dns-add-zone-toggle",
+                if st.add_zone_open {
+                    UiIcon::X
+                } else {
+                    UiIcon::Plus
+                },
+                if st.add_zone_open {
+                    "Close"
+                } else {
+                    "Add Zone"
+                },
+                p,
+            )
             .on_press(|app: &mut AppState| {
                 let s = &mut app.network.dns;
                 s.add_zone_open = !s.add_zone_open;
                 s.add_zone_error = None;
-            })
-            .build(k)
-            .key("dns-add-zone-toggle"),
+            }),
         )
         .child(
             theme::help_link_btn("dns-help", "dns", p).on_press(move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("dns".to_owned()));
             }),
         );
+
+    let header = theme::page_header(
+        UiIcon::Globe,
+        "DNS Zones & Domains",
+        Some(state.fleet.domains.len().to_string()),
+        Some(
+            "Manage authoritative DNS records across anycast nameservers with instant propagation.",
+        ),
+        Some(right_controls),
+        p,
+    )
+    .key("dns-header");
 
     let mut page = col()
         .key("dns-page")
@@ -400,20 +402,16 @@ pub fn view(
                 .child(
                     text(domain.name.clone())
                         .font(k.ty.mono)
-                        .color(if is_sel { p.accent } else { p.text })
+                        .color(if is_sel { p.link } else { p.text })
                         .truncate()
                         .grow(1.0),
                 );
             if let Some(is_local) = del_state {
-                item = item.child(
-                    Badge::new(if is_local { "Live" } else { "Not in use" })
-                        .variant(if is_local {
-                            BadgeVariant::Success
-                        } else {
-                            BadgeVariant::Warning
-                        })
-                        .build(k),
-                );
+                item = item.child(if is_local {
+                    theme::status_pill("LIVE", p.success, p.success_soft, p.success_border)
+                } else {
+                    theme::status_pill("NOT IN USE", p.warning, p.warning_soft, p.warning_border)
+                });
             }
             list_body = list_body.child(item);
         }
@@ -507,9 +505,7 @@ pub fn view(
                             ),
                     )
                     .child(
-                        Button::new("Export zone")
-                            .variant(ButtonVariant::Outline)
-                            .control_size(ControlSize::Small)
+                        theme::secondary_icon_btn("dns-export-zone", UiIcon::Download, "Export zone", p)
                             .on_press(move |app: &mut AppState| {
                                 let zone = export_zone_file(app, &dname_export);
                                 on_intent(
@@ -519,9 +515,7 @@ pub fn view(
                                         contents: zone.into_bytes(),
                                     },
                                 );
-                            })
-                            .build(k)
-                            .key("dns-export-zone"),
+                            }),
                     )
                     .child(
                         Button::new("Remove DNS hosting")
@@ -566,16 +560,17 @@ pub fn view(
                             .key("dns-remove-zone"),
                     )
                     .child(
-                        Button::new("+ Add Record")
-                            .variant(ButtonVariant::Contrast)
-                            .control_size(ControlSize::Small)
-                            .on_press(|app: &mut AppState| {
-                                let s = &mut app.network.dns;
-                                s.add_record_open = !s.add_record_open;
-                                s.add_record_error = None;
-                            })
-                            .build(k)
-                            .key("dns-add-record-toggle"),
+                        theme::primary_icon_btn(
+                            "dns-add-record-toggle",
+                            UiIcon::Plus,
+                            "Add Record",
+                            p,
+                        )
+                        .on_press(|app: &mut AppState| {
+                            let s = &mut app.network.dns;
+                            s.add_record_open = !s.add_record_open;
+                            s.add_record_error = None;
+                        }),
                     ),
             )
             .child(
@@ -832,9 +827,12 @@ pub fn view(
                         .center_y()
                         .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
                         .child(
-                            el().w(64.0).child(
-                                Badge::new(rtype).variant(BadgeVariant::Accent).build(k),
-                            ),
+                            el().w(64.0).child(theme::status_pill(
+                                rtype,
+                                p.link,
+                                p.accent_soft,
+                                p.info_border,
+                            )),
                         )
                         .child(
                             text(rname)

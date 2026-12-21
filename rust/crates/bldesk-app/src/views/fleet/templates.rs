@@ -24,10 +24,11 @@ use super::{
     FleetMsg, divider, emit, hint_text, multiline_input, notice_banner, open_create_server_prefill,
     single_line_input, warning_banner,
 };
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState, PendingMutation};
 use crate::theme::{
-    ThemePalette, badge, card, danger_btn, empty_state, error_banner, help_link_btn, primary_btn,
-    secondary_btn,
+    ThemePalette, badge, card, danger_btn, empty_state, error_banner, font, help_link_btn,
+    page_header, primary_btn, primary_icon_btn, secondary_btn, secondary_icon_btn, status_pill,
 };
 
 /// User-saved or starter template entry shown in the Templates library.
@@ -689,62 +690,48 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
         .gap(12.0)
         .fill(p.bg);
 
-    // Header
+    // Header matching templates-dark.png
+    page = page.child(
+        page_header(
+            UiIcon::LayoutTemplate,
+            "Templates",
+            None,
+            Some("A template is a whole server: plan, image, network, firewall rules, tags and cloud-init with variables. Build one, fill in the blanks, get the same box every time."),
+            None,
+            &p,
+        )
+        .key("templates-header"),
+    );
+
+    // Toolbar row
     page = page.child(
         row()
-            .key("templates-header")
+            .key("templates-toolbar")
             .w_full()
-            .gap(12.0)
+            .gap(8.0)
             .center_y()
-            .justify_between()
             .child(
-                col()
-                    .gap(2.0)
-                    .shrink()
-                    .child(
-                        text("Templates")
-                            .role("heading")
-                            .level(1)
-                            .font(type_::TITLE)
-                            .color(p.text),
-                    )
-                    .child(
-                        text("A template is a whole server: plan, image, network, firewall rules, tags and cloud-init with variables. Build one, fill in the blanks, get the same box every time.")
-                            .font(type_::LABEL)
-                            .color(p.text_muted)
-                            .wrap(),
-                    ),
+                secondary_icon_btn("tmpl-capture-btn", UiIcon::Server, "Capture server", &p)
+                    .on_press(|st: &mut AppState| emit(st, FleetMsg::ToggleCapturePicker)),
             )
             .child(
-                row()
-                    .gap(6.0)
-                    .center_y()
-                    .child(
-                        secondary_btn("tmpl-capture-btn", "Capture server", &p).on_press(
-                            |st: &mut AppState| emit(st, FleetMsg::ToggleCapturePicker),
-                        ),
-                    )
-                    .child(
-                        secondary_btn("tmpl-paste-btn", "Paste", &p).on_press(
-                            |st: &mut AppState| emit(st, FleetMsg::ToggleImportPaste),
-                        ),
-                    )
-                    .child(
-                        secondary_btn("tmpl-export-all", "Export all", &p).on_press(
-                            |st: &mut AppState| emit(st, FleetMsg::ExportAllTemplates),
-                        ),
-                    )
-                    .child(
-                        primary_btn("tmpl-new-btn", "+ New template", &p)
-                            .on_press(|st: &mut AppState| emit(st, FleetMsg::NewTemplate)),
-                    )
-                    .child(help_link_btn("tmpl-help", "templates", &p).on_press(
-                        |st: &mut AppState| {
-                            st.fleet_ui
-                                .pending_intents
-                                .push(AppIntent::OpenHelp("templates".to_owned()));
-                        },
-                    )),
+                secondary_icon_btn("tmpl-paste-btn", UiIcon::Copy, "Paste", &p)
+                    .on_press(|st: &mut AppState| emit(st, FleetMsg::ToggleImportPaste)),
+            )
+            .child(
+                secondary_icon_btn("tmpl-export-all", UiIcon::Download, "Export all", &p)
+                    .on_press(|st: &mut AppState| emit(st, FleetMsg::ExportAllTemplates)),
+            )
+            .child(
+                primary_icon_btn("tmpl-new-btn", UiIcon::Plus, "New template", &p)
+                    .on_press(|st: &mut AppState| emit(st, FleetMsg::NewTemplate)),
+            )
+            .child(
+                help_link_btn("tmpl-help", "templates", &p).on_press(|st: &mut AppState| {
+                    st.fleet_ui
+                        .pending_intents
+                        .push(AppIntent::OpenHelp("templates".to_owned()));
+                }),
             ),
     );
 
@@ -877,13 +864,28 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
                 continue;
             }
             list_panel = list_panel.child(
-                text(if builtin_group {
-                    "STARTERS (8)"
-                } else {
-                    "MINE"
-                })
-                .font(TextStyle::new(10.0, 600.0))
-                .color(p.text_dim),
+                row()
+                    .gap(5.0)
+                    .center_y()
+                    .pt(4.0)
+                    .child(ui_icon(
+                        if builtin_group {
+                            UiIcon::Layers
+                        } else {
+                            UiIcon::LayoutTemplate
+                        },
+                        11.0,
+                        p.text_dim,
+                    ))
+                    .child(
+                        text(if builtin_group {
+                            "STARTERS"
+                        } else {
+                            "YOUR TEMPLATES"
+                        })
+                        .font(font::TINY)
+                        .color(p.text_dim),
+                    ),
             );
             for item in group {
                 let is_sel = selected.as_ref().is_some_and(|cur| cur.slug == item.slug);
@@ -896,11 +898,18 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
                         .press_on_return()
                         .cursor(Cursor::Pointer)
                         .w_full()
-                        .px(8.0)
-                        .py(6.0)
+                        .px(9.0)
+                        .py(7.0)
                         .radius(radius::SM)
-                        .fill(if is_sel { p.accent_soft } else { p.surface })
-                        .border(1.0, if is_sel { p.accent } else { p.border_subtle })
+                        .fill(if is_sel {
+                            p.surface_alt
+                        } else {
+                            rune::Color::TRANSPARENT
+                        })
+                        .border_sides(
+                            [0.0, 0.0, 0.0, if is_sel { 2.0 } else { 0.0 }],
+                            p.brand_blue,
+                        )
                         .hover_fill(p.hover)
                         .on_press(move |st: &mut AppState| {
                             emit(st, FleetMsg::SelectTemplate(slug_cl.clone()))
@@ -911,15 +920,18 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
                                 .gap(2.0)
                                 .child(
                                     text(item.template.name.clone())
-                                        .font(type_::LABEL)
-                                        .color(p.text)
-                                        .wrap(),
+                                        .font(TextStyle::new(
+                                            12.5,
+                                            if is_sel { 600.0 } else { 500.0 },
+                                        ))
+                                        .color(if is_sel { p.text } else { p.text_muted })
+                                        .truncate(),
                                 )
                                 .child(
                                     text(describe_template(&item.template))
                                         .font(TextStyle::new(10.5, 400.0))
-                                        .color(p.text_muted)
-                                        .wrap(),
+                                        .color(p.text_dim)
+                                        .truncate(),
                                 ),
                         ),
                 );
@@ -1002,8 +1014,8 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
     let slug_exp = item.slug.clone();
     let slug_del = item.slug.clone();
 
-    let mut actions = row().gap(6.0).child(
-        primary_btn("tmpl-detail-apply", "New server from this", p).on_press(
+    let mut actions = row().gap(8.0).child(
+        primary_icon_btn("tmpl-detail-apply", UiIcon::Plus, "New server from this", p).on_press(
             move |st: &mut AppState| emit(st, FleetMsg::OpenApplyTemplate(slug_apply.clone())),
         ),
     );
@@ -1014,8 +1026,9 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
     }
     actions = actions
         .child(
-            secondary_btn(
+            secondary_icon_btn(
                 "tmpl-detail-dup",
+                UiIcon::Copy,
                 if item.builtin {
                     "Make mine"
                 } else {
@@ -1028,7 +1041,7 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
             }),
         )
         .child(
-            secondary_btn("tmpl-detail-export", "Export YAML", p).on_press(
+            secondary_icon_btn("tmpl-detail-export", UiIcon::Download, "Export", p).on_press(
                 move |st: &mut AppState| emit(st, FleetMsg::ExportTemplate(slug_exp.clone())),
             ),
         );
@@ -1038,18 +1051,89 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
         ));
     }
 
-    let mut header_badges = row().gap(6.0).center_y().child(
+    let mut header_badges = row().gap(8.0).center_y().child(
         text(t.name.clone())
             .font(TextStyle::new(16.0, 700.0))
             .color(p.text),
     );
     if item.builtin {
-        header_badges = header_badges.child(badge("STARTER", p.warning, p.warning_soft));
+        header_badges = header_badges.child(status_pill(
+            "STARTER",
+            p.brand_gold,
+            p.brand_gold.alpha(0.18),
+            p.brand_gold.alpha(0.35),
+        ));
     }
     for l in t.labels.as_deref().unwrap_or(&[]) {
         if l != "starter" {
-            header_badges = header_badges.child(badge(l.clone(), p.text_muted, p.surface_alt));
+            header_badges = header_badges.child(status_pill(
+                l.clone(),
+                p.text_muted,
+                p.surface_alt,
+                p.border_subtle,
+            ));
         }
+    }
+
+    let opts = s.options.as_ref();
+    let mem_disk = opts
+        .and_then(|o| o.memory.zip(o.disk))
+        .map(|(m, d)| format!("{m} MB / {d} GB"));
+    let ipv4_count = opts.and_then(|o| o.ipv4_addresses).map(|n| n.to_string());
+    let backups_str = opts.map(|o| {
+        let d = o.daily_backups.unwrap_or(0);
+        let w = o.weekly_backups.unwrap_or(0);
+        let m = o.monthly_backups.unwrap_or(0);
+        if d + w + m == 0 {
+            "none".to_owned()
+        } else {
+            format!("{d}d / {w}w / {m}m")
+        }
+    });
+    let ssh_keys_str = s
+        .ssh_keys
+        .as_ref()
+        .filter(|k| !k.is_empty())
+        .map(|k| k.join(", "));
+    let tags_line = s.tags.as_ref().filter(|tags| !tags.is_empty()).map(|tags| {
+        format!(
+            "Tags applied locally: {}",
+            tags.iter()
+                .map(|tg| format!("@{tg}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+    });
+
+    let mut server_card = card(p)
+        .gap(10.0)
+        .child(
+            row()
+                .gap(6.0)
+                .center_y()
+                .child(ui_icon(UiIcon::Server, 14.0, p.link))
+                .child(text("Server").font(font::CARD_TITLE).color(p.text)),
+        )
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(stat_box("REGION", s.region.as_deref(), p))
+                .child(stat_box("PLAN", s.size.as_deref(), p))
+                .child(stat_box("IMAGE", s.image.as_deref(), p))
+                .child(stat_box("MEMORY / DISK", mem_disk.as_deref(), p)),
+        )
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(stat_box("IPV4 ADDRESSES", ipv4_count.as_deref(), p))
+                .child(stat_box("BACKUPS", backups_str.as_deref(), p))
+                .child(stat_box("VPC", s.vpc.as_deref(), p))
+                .child(stat_box("SSH KEYS", ssh_keys_str.as_deref(), p)),
+        );
+    if let Some(tl) = tags_line {
+        server_card = server_card.child(hint_text(tl, p));
     }
 
     let mut root = col()
@@ -1069,28 +1153,68 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
                 )
                 .child(actions),
         )
-        .child(
-            card(p)
-                .gap(8.0)
-                .child(text("Server").font(type_::LABEL).color(p.text))
-                .child(
-                    row()
-                        .w_full()
-                        .gap(8.0)
-                        .child(stat_box("Region", s.region.as_deref(), p))
-                        .child(stat_box("Plan", s.size.as_deref(), p))
-                        .child(stat_box("Image", s.image.as_deref(), p))
-                        .child(stat_box("VPC", s.vpc.as_deref(), p)),
-                ),
-        );
+        .child(server_card);
 
     // Firewall rules card
+    let rule_count = s.firewall_rules.as_ref().map(|r| r.len()).unwrap_or(0);
     let mut fw_card = card(p).gap(6.0).child(
-        text("Firewall rules (first match wins)")
-            .font(type_::LABEL)
-            .color(p.text),
+        row()
+            .gap(6.0)
+            .center_y()
+            .child(ui_icon(UiIcon::Shield, 14.0, p.link))
+            .child(text("Firewall rules").font(font::CARD_TITLE).color(p.text))
+            .child(
+                text(format!(
+                    "({rule_count}, applied top to bottom, first match wins)"
+                ))
+                .font(font::SMALL)
+                .color(p.text_dim),
+            ),
     );
     if let Some(rules) = s.firewall_rules.as_deref().filter(|r| !r.is_empty()) {
+        fw_card = fw_card
+            .child(
+                row()
+                    .w_full()
+                    .gap(8.0)
+                    .py(3.0)
+                    .child(
+                        text("ACTION")
+                            .w(52.0)
+                            .shrink()
+                            .font(font::TINY)
+                            .color(p.text_dim),
+                    )
+                    .child(
+                        text("PROTO")
+                            .w(44.0)
+                            .shrink()
+                            .font(font::TINY)
+                            .color(p.text_dim),
+                    )
+                    .child(
+                        text("PORTS")
+                            .w(104.0)
+                            .shrink()
+                            .font(font::TINY)
+                            .color(p.text_dim),
+                    )
+                    .child(
+                        text("FROM")
+                            .w(124.0)
+                            .shrink()
+                            .font(font::TINY)
+                            .color(p.text_dim),
+                    )
+                    .child(
+                        text("DESCRIPTION")
+                            .grow(1.0)
+                            .shrink()
+                            .font(font::TINY)
+                            .color(p.text_dim),
+                    ),
+            )
+            .child(divider(p.border));
         for (idx, r) in rules.iter().enumerate() {
             let ports = r
                 .destination_ports
@@ -1108,24 +1232,24 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
                         .key(format!("tmpl-fw-{idx}"))
                         .w_full()
                         .gap(8.0)
-                        .py(3.0)
+                        .py(4.0)
                         .child(
                             text(r.action.clone())
-                                .w(46.0)
+                                .w(52.0)
                                 .shrink()
-                                .font(type_::LABEL)
+                                .font(TextStyle::new(11.5, 600.0))
                                 .color(fg),
                         )
                         .child(
                             text(r.protocol.clone())
-                                .w(38.0)
+                                .w(44.0)
                                 .shrink()
                                 .font(TextStyle::new(11.0, 400.0).mono())
                                 .color(p.text),
                         )
                         .child(
                             text(ports)
-                                .w(96.0)
+                                .w(104.0)
                                 .shrink()
                                 .font(TextStyle::new(11.0, 400.0).mono())
                                 .color(p.text)
@@ -1133,7 +1257,7 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
                         )
                         .child(
                             text(r.source_addresses.join(", "))
-                                .w(112.0)
+                                .w(124.0)
                                 .shrink()
                                 .font(TextStyle::new(11.0, 400.0).mono())
                                 .color(p.text_muted)
@@ -1159,35 +1283,63 @@ fn view_template_detail(item: &ListedTemplate, p: &ThemePalette) -> El {
     root = root.child(fw_card);
 
     // Variables card
-    let mut vars_card = card(p).gap(6.0).child(
-        text("Variables (asked for when you apply)")
-            .font(type_::LABEL)
-            .color(p.text),
+    let mut vars_card = card(p).gap(8.0).child(
+        row()
+            .gap(6.0)
+            .center_y()
+            .child(ui_icon(UiIcon::Terminal, 14.0, p.link))
+            .child(text("Variables").font(font::CARD_TITLE).color(p.text))
+            .child(
+                text(format!("({}, asked for when you apply)", vars.len()))
+                    .font(font::SMALL)
+                    .color(p.text_dim),
+            ),
     );
     if vars.is_empty() {
         vars_card = vars_card.child(hint_text("None. {{hostname}} is always available.", p));
     } else {
-        for v in &vars {
-            let mut line = row().gap(6.0).center_y().child(
-                text(format!("{{{{{}}}}}", v.name))
-                    .font(TextStyle::new(11.5, 600.0).mono())
-                    .color(p.text),
-            );
-            if v.secret {
-                line = line.child(badge("secret", p.warning, p.warning_soft));
+        for chunk in vars.chunks(2) {
+            let mut vrow = row().w_full().gap(8.0);
+            for v in chunk {
+                let mut line = row().gap(6.0).center_y().child(
+                    text(format!("{{{{{}}}}}", v.name))
+                        .font(TextStyle::new(11.5, 600.0).mono())
+                        .color(p.text),
+                );
+                if v.secret {
+                    line = line.child(badge("secret", p.warning, p.warning_soft));
+                }
+                if !v.required {
+                    line = line.child(badge("optional", p.text_muted, p.surface_alt));
+                }
+                let desc = v
+                    .description
+                    .clone()
+                    .or_else(|| v.label.clone())
+                    .unwrap_or_default();
+                let desc_full = if let Some(def) = &v.default {
+                    format!("{desc} default {def}")
+                } else {
+                    desc
+                };
+                vrow = vrow.child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .px(10.0)
+                        .py(8.0)
+                        .gap(3.0)
+                        .radius(radius::SM)
+                        .fill(p.surface_alt)
+                        .border(1.0, p.border_subtle)
+                        .child(line)
+                        .child(hint_text(desc_full, p)),
+                );
             }
-            if !v.required {
-                line = line.child(badge("optional", p.text_muted, p.surface_alt));
+            if chunk.len() == 1 {
+                vrow = vrow.child(el().grow(1.0).min_w(0.0));
             }
-            vars_card = vars_card.child(
-                col().gap(1.0).child(line).child(hint_text(
-                    v.description
-                        .clone()
-                        .or_else(|| v.label.clone())
-                        .unwrap_or_default(),
-                    p,
-                )),
-            );
+            vars_card = vars_card.child(vrow);
         }
     }
     root = root.child(vars_card);

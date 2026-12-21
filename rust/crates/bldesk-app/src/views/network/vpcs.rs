@@ -15,6 +15,7 @@ use rune_kit::{
     SelectState, TextInput,
 };
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, PendingMutation, ServerTab};
 use crate::theme::{self, ThemePalette};
 
@@ -67,42 +68,46 @@ pub fn view(
     let start = (current_page - 1) * VPCS_PER_PAGE;
     let end = (start + VPCS_PER_PAGE).min(vpcs.len());
 
-    let header = row()
-        .key("vpcs-header")
-        .w_full()
-        .gap(10.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
+        .shrink()
         .child(
-            theme::section_header(
-                "Virtual Private Clouds (VPCs)",
-                Some("Isolated layer-2 private networks across BinaryLane data centres."),
+            theme::primary_icon_btn(
+                "vpc-create-toggle",
+                if st.create_open {
+                    UiIcon::X
+                } else {
+                    UiIcon::Plus
+                },
+                if st.create_open {
+                    "Close"
+                } else {
+                    "Create VPC"
+                },
                 p,
             )
-            .grow(1.0)
-            .min_w(200.0),
-        )
-        .child(
-            Button::new(if st.create_open {
-                "Close"
-            } else {
-                "+ Create VPC"
-            })
-            .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
             .on_press(|app: &mut AppState| {
                 let s = &mut app.network.vpcs;
                 s.create_open = !s.create_open;
                 s.create_error = None;
-            })
-            .build(k)
-            .key("vpc-create-toggle"),
+            }),
         )
         .child(
             theme::help_link_btn("vpc-help", "vpcs", p).on_press(move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("vpcs".to_owned()));
             }),
         );
+
+    let header = theme::page_header(
+        UiIcon::Network,
+        "Virtual Private Clouds (VPCs)",
+        Some(vpcs.len().to_string()),
+        Some("Isolated layer-2 private networks across BinaryLane data centres."),
+        Some(right_controls),
+        p,
+    )
+    .key("vpcs-header");
 
     let mut page = col()
         .key("vpcs-page")
@@ -277,7 +282,7 @@ pub fn view(
                     col()
                         .grow(1.0)
                         .gap(2.0)
-                        .child(text(vpc_name.clone()).font(type_::TITLE).color(p.text))
+                        .child(text(vpc_name.clone()).font(theme::font::CARD_TITLE).color(p.link))
                         .child(
                             text(format!("#{vpc_id} • {vpc_cidr}"))
                                 .font(k.ty.mono)
@@ -543,7 +548,7 @@ pub fn view(
                             col()
                                 .grow(1.0)
                                 .gap(1.0)
-                                .child(text(sname.clone()).font(type_::LABEL).color(p.accent))
+                                .child(text(sname.clone()).font(type_::LABEL).color(p.link))
                                 .child(
                                     text(format!("Private: {priv_ip}"))
                                         .font(k.ty.mono)

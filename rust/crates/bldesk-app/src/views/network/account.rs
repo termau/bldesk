@@ -8,6 +8,7 @@ use bldesk_core::api::schema::{AccountStatus, PaymentMethod};
 use rune::tok::{radius, type_};
 use rune::{Color, Cursor, El, col, el, row, spacer, text};
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState};
 use crate::theme::{self, ThemePalette};
 
@@ -37,11 +38,77 @@ fn payment_label(m: PaymentMethod) -> &'static str {
 
 fn account_status_pill(status: AccountStatus, p: &ThemePalette) -> El {
     match status {
-        AccountStatus::Active => theme::badge("Active", p.success, p.success_soft),
-        AccountStatus::Incomplete => theme::badge("Incomplete", p.warning, p.warning_soft),
-        AccountStatus::Warning => theme::badge("Warning", p.warning, p.warning_soft),
-        AccountStatus::Locked => theme::badge("Locked", p.danger, p.danger_soft),
+        AccountStatus::Active => {
+            theme::status_pill("Active", p.success, p.success_soft, p.success_border)
+        }
+        AccountStatus::Incomplete => {
+            theme::status_pill("Incomplete", p.warning, p.warning_soft, p.warning_border)
+        }
+        AccountStatus::Warning => {
+            theme::status_pill("Warning", p.warning, p.warning_soft, p.warning_border)
+        }
+        AccountStatus::Locked => {
+            theme::status_pill("Locked", p.danger, p.danger_soft, p.danger_border)
+        }
     }
+}
+
+fn external_link_row(
+    key: &'static str,
+    icon: UiIcon,
+    label: &'static str,
+    url: String,
+    p: &ThemePalette,
+    on_intent: fn(&mut AppState, AppIntent),
+) -> El {
+    row()
+        .key(key)
+        .role("link")
+        .label(label)
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .w_full()
+        .py(7.0)
+        .gap(8.0)
+        .center_y()
+        .radius(4.0)
+        .hover_fill(p.hover)
+        .on_press(move |app: &mut AppState| {
+            on_intent(app, AppIntent::OpenExternalUrl(url.clone()));
+        })
+        .child(crate::icons::ui_icon(icon, 14.0, p.text_muted))
+        .child(text(label).font(theme::font::BODY).color(p.link))
+        .child(spacer())
+        .child(crate::icons::ui_icon(
+            UiIcon::ExternalLink,
+            12.0,
+            p.text_dim,
+        ))
+}
+
+fn inline_link_btn(
+    key: &'static str,
+    label: &'static str,
+    url: String,
+    p: &ThemePalette,
+    on_intent: fn(&mut AppState, AppIntent),
+) -> El {
+    row()
+        .key(key)
+        .role("link")
+        .label(label)
+        .focusable(true)
+        .press_on_return()
+        .cursor(Cursor::Pointer)
+        .gap(4.0)
+        .center_y()
+        .shrink()
+        .on_press(move |app: &mut AppState| {
+            on_intent(app, AppIntent::OpenExternalUrl(url.clone()));
+        })
+        .child(text(label).font(theme::font::SMALL).color(p.link))
+        .child(crate::icons::ui_icon(UiIcon::ExternalLink, 11.0, p.link))
 }
 
 pub fn view_account(
@@ -52,24 +119,19 @@ pub fn view_account(
     let account = state.fleet.account.as_ref();
     let balance = state.fleet.balance.as_ref();
 
-    let header = row()
-        .key("account-header")
-        .w_full()
-        .gap(10.0)
-        .center_y()
-        .child(
-            theme::section_header(
-                "Account Details",
-                Some("Account status and security, as reported by the BinaryLane API."),
-                p,
-            )
-            .grow(1.0),
-        )
-        .child(theme::help_link_btn("account-help", "account", p).on_press(
+    let header = theme::page_header(
+        UiIcon::UserCircle,
+        "Account Details",
+        None,
+        Some("Account status and security, as reported by the BinaryLane API."),
+        Some(theme::help_link_btn("account-help", "account", p).on_press(
             move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("account".to_owned()));
             },
-        ));
+        )),
+        p,
+    )
+    .key("account-header");
 
     let mut page = col()
         .key("account-page")
@@ -128,9 +190,17 @@ pub fn view_account(
 
     let account_card = theme::card(p)
         .key("account-card")
-        .grow(1.0)
-        .min_w(260.0)
-        .child(text("Account").font(type_::TITLE).color(p.text))
+        .gap(8.0)
+        .child(
+            row()
+                .w_full()
+                .pb(8.0)
+                .gap(8.0)
+                .center_y()
+                .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+                .child(crate::icons::ui_icon(UiIcon::UserCircle, 15.0, p.link))
+                .child(text("Account").font(theme::font::CARD_TITLE).color(p.text)),
+        )
         .child(theme::key_value_row(
             "Email",
             account.map(|a| a.email.as_str()).unwrap_or("—"),
@@ -148,8 +218,15 @@ pub fn view_account(
                         .color(p.text_muted),
                 )
                 .child(match account.map(|a| a.email_verified) {
-                    Some(true) => theme::badge("Verified", p.success, p.success_soft),
-                    Some(false) => theme::badge("Unverified", p.warning, p.warning_soft),
+                    Some(true) => {
+                        theme::status_pill("Verified", p.success, p.success_soft, p.success_border)
+                    }
+                    Some(false) => theme::status_pill(
+                        "Unverified",
+                        p.warning,
+                        p.warning_soft,
+                        p.warning_border,
+                    ),
                     None => text("—").font(type_::BODY).color(p.text_dim),
                 }),
         )
@@ -174,81 +251,120 @@ pub fn view_account(
             p,
         ))
         .child(
-            el().w_full()
+            row()
+                .w_full()
                 .pt(8.0)
+                .gap(6.0)
+                .center_y()
+                .flex_wrap()
                 .border_sides([1.0, 0.0, 0.0, 0.0], p.border_subtle)
                 .child(
-                    theme::secondary_btn("acct-mpanel-contact", "Update contact information ↗", p)
-                        .on_press(move |app: &mut AppState| {
-                            on_intent(
-                                app,
-                                AppIntent::OpenExternalUrl(format!("{MPANEL_URL}/account")),
-                            );
-                        }),
-                ),
+                    text("Name, organisation, phone and address are managed on the web.")
+                        .font(theme::font::SMALL)
+                        .color(p.text_dim),
+                )
+                .child(inline_link_btn(
+                    "acct-mpanel-contact",
+                    "Update contact information",
+                    format!("{MPANEL_URL}/account"),
+                    p,
+                    on_intent,
+                )),
         );
 
     let security_card = theme::card(p)
         .key("account-security-card")
-        .grow(1.0)
-        .min_w(260.0)
-        .child(text("Security").font(type_::TITLE).color(p.text))
+        .gap(6.0)
+        .child(
+            row()
+                .w_full()
+                .pb(8.0)
+                .gap(8.0)
+                .center_y()
+                .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+                .child(crate::icons::ui_icon(
+                    UiIcon::ShieldCheck,
+                    15.0,
+                    p.success,
+                ))
+                .child(text("Security").font(theme::font::CARD_TITLE).color(p.text)),
+        )
         .child(
             row()
                 .w_full()
                 .justify_between()
                 .center_y()
-                .py(4.0)
+                .py(6.0)
                 .child(
                     text("Two-factor auth")
                         .font(type_::LABEL)
                         .color(p.text_muted),
                 )
                 .child(match account.map(|a| a.two_factor_authentication_enabled) {
-                    Some(true) => theme::badge("Enabled", p.success, p.success_soft),
-                    Some(false) => theme::badge("Not enabled", p.warning, p.warning_soft),
+                    Some(true) => {
+                        theme::status_pill("Enabled", p.success, p.success_soft, p.success_border)
+                    }
+                    Some(false) => theme::status_pill(
+                        "Not enabled",
+                        p.warning,
+                        p.warning_soft,
+                        p.warning_border,
+                    ),
                     None => text("—").font(type_::BODY).color(p.text_dim),
                 }),
         )
+        .child(el().w_full().h(1.0).fill(p.border_subtle))
+        .child(external_link_row(
+            "acct-sec-2fa",
+            UiIcon::Lock,
+            "Configure authenticator app",
+            format!("{MPANEL_URL}/account"),
+            p,
+            on_intent,
+        ))
+        .child(external_link_row(
+            "acct-sec-pw",
+            UiIcon::KeyRound,
+            "Change password",
+            format!("{MPANEL_URL}/account"),
+            p,
+            on_intent,
+        ))
+        .child(external_link_row(
+            "acct-sec-tokens",
+            UiIcon::Key,
+            "Manage API access tokens",
+            format!("{MPANEL_URL}/api-info"),
+            p,
+            on_intent,
+        ))
+        .child(external_link_row(
+            "acct-sec-news",
+            UiIcon::List,
+            "Newsletter options",
+            format!("{MPANEL_URL}/account"),
+            p,
+            on_intent,
+        ))
         .child(
-            theme::secondary_btn("acct-sec-2fa", "Configure authenticator app ↗", p).on_press(
-                move |app: &mut AppState| {
-                    on_intent(
-                        app,
-                        AppIntent::OpenExternalUrl(format!("{MPANEL_URL}/account")),
-                    );
-                },
-            ),
-        )
-        .child(
-            theme::secondary_btn("acct-sec-pw", "Change password ↗", p).on_press(
-                move |app: &mut AppState| {
-                    on_intent(
-                        app,
-                        AppIntent::OpenExternalUrl(format!("{MPANEL_URL}/account")),
-                    );
-                },
-            ),
-        )
-        .child(
-            theme::secondary_btn("acct-sec-tokens", "Manage API access tokens ↗", p).on_press(
-                move |app: &mut AppState| {
-                    on_intent(
-                        app,
-                        AppIntent::OpenExternalUrl(format!("{MPANEL_URL}/api-info")),
-                    );
-                },
-            ),
-        )
-        .child(
-            theme::secondary_btn("acct-sec-news", "Newsletter options ↗", p).on_press(
-                move |app: &mut AppState| {
-                    on_intent(
-                        app,
-                        AppIntent::OpenExternalUrl(format!("{MPANEL_URL}/account")),
-                    );
-                },
-            ),
+            col()
+                .w_full()
+                .pt(8.0)
+                .gap(4.0)
+                .border_sides([1.0, 0.0, 0.0, 0.0], p.border_subtle)
+                .child(
+                    text("Authenticator, password, API tokens and newsletter settings are managed on the web.")
+                        .font(theme::font::SMALL)
+                        .color(p.text_dim)
+                        .wrap(),
+                )
+                .child(inline_link_btn(
+                    "acct-sec-settings-link",
+                    "Update account settings",
+                    format!("{MPANEL_URL}/account"),
+                    p,
+                    on_intent,
+                )),
         );
 
     let methods_str = account
@@ -268,49 +384,113 @@ pub fn view_account(
 
     let payment_card = theme::card(p)
         .key("account-payment-card")
-        .grow(1.0)
-        .min_w(260.0)
-        .child(text("Payment").font(type_::TITLE).color(p.text))
-        .child(theme::key_value_row("Configured methods", methods_str, p))
-        .child(theme::key_value_row(
-            "Available credit",
-            balance
-                .map(|b| format!("${:.2}", b.available_credit))
-                .unwrap_or_else(|| "—".to_owned()),
-            p,
-        ))
-        .child(theme::key_value_row(
-            "Unbilled charges",
-            balance
-                .map(|b| format!("${:.2}", b.unbilled_total))
-                .unwrap_or_else(|| "—".to_owned()),
-            p,
-        ))
+        .gap(8.0)
         .child(
-            el().w_full()
+            row()
+                .w_full()
+                .pb(8.0)
+                .gap(8.0)
+                .center_y()
+                .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+                .child(crate::icons::ui_icon(UiIcon::Receipt, 15.0, p.link))
+                .child(text("Payment").font(theme::font::CARD_TITLE).color(p.text)),
+        )
+        .child(
+            row()
+                .w_full()
+                .justify_between()
+                .center_y()
+                .py(4.0)
+                .child(
+                    text("Configured methods")
+                        .font(type_::LABEL)
+                        .color(p.text_muted),
+                )
+                .child(theme::status_pill(
+                    methods_str,
+                    p.link,
+                    p.accent_soft,
+                    p.info_border,
+                )),
+        )
+        .child(
+            row()
+                .w_full()
+                .justify_between()
+                .center_y()
+                .py(4.0)
+                .child(
+                    text("Available credit")
+                        .font(type_::LABEL)
+                        .color(p.text_muted),
+                )
+                .child(
+                    text(
+                        balance
+                            .map(|b| format!("${:.2}", b.available_credit))
+                            .unwrap_or_else(|| "—".to_owned()),
+                    )
+                    .font(type_::MONO_CAPTION)
+                    .color(p.success),
+                ),
+        )
+        .child(
+            row()
+                .w_full()
+                .justify_between()
+                .center_y()
+                .py(4.0)
+                .child(
+                    text("Unbilled charges")
+                        .font(type_::LABEL)
+                        .color(p.text_muted),
+                )
+                .child(
+                    text(
+                        balance
+                            .map(|b| format!("${:.2}", b.unbilled_total))
+                            .unwrap_or_else(|| "—".to_owned()),
+                    )
+                    .font(type_::MONO_CAPTION)
+                    .color(p.text),
+                ),
+        )
+        .child(
+            row()
+                .w_full()
                 .pt(8.0)
+                .gap(6.0)
+                .center_y()
+                .flex_wrap()
                 .border_sides([1.0, 0.0, 0.0, 0.0], p.border_subtle)
                 .child(
-                    theme::secondary_btn("acct-mpanel-pay", "Change billing details ↗", p)
-                        .on_press(move |app: &mut AppState| {
-                            on_intent(
-                                app,
-                                AppIntent::OpenExternalUrl(format!(
-                                    "{MPANEL_URL}/billing/payment-details"
-                                )),
-                            );
-                        }),
-                ),
+                    text("Payment methods are managed on the web.")
+                        .font(theme::font::SMALL)
+                        .color(p.text_dim),
+                )
+                .child(inline_link_btn(
+                    "acct-mpanel-pay",
+                    "Change billing details",
+                    format!("{MPANEL_URL}/billing/payment-details"),
+                    p,
+                    on_intent,
+                )),
         );
 
     page.child(
         row()
             .w_full()
-            .gap(12.0)
+            .gap(14.0)
             .flex_wrap()
-            .child(account_card)
-            .child(security_card)
-            .child(payment_card),
+            .child(
+                col()
+                    .grow(1.15)
+                    .min_w(300.0)
+                    .gap(14.0)
+                    .child(account_card)
+                    .child(payment_card),
+            )
+            .child(col().grow(1.0).min_w(280.0).gap(14.0).child(security_card)),
     )
 }
 
@@ -339,24 +519,19 @@ pub fn view_billing(
         .sum();
     let has_usage = !state.fleet.data_usage.is_empty();
 
-    let header = row()
-        .key("billing-header")
-        .w_full()
-        .gap(10.0)
-        .center_y()
-        .child(
-            theme::section_header(
-                "Usage, Billing & Invoices",
-                Some("Real-time account balance, data transfer, and tax invoice history."),
-                p,
-            )
-            .grow(1.0),
-        )
-        .child(theme::help_link_btn("billing-help", "billing", p).on_press(
+    let header = theme::page_header(
+        UiIcon::Receipt,
+        "Usage, Billing & Invoices",
+        None,
+        Some("Real-time account balance, pooled bandwidth, and tax invoice history."),
+        Some(theme::help_link_btn("billing-help", "billing", p).on_press(
             move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("billing".to_owned()));
             },
-        ));
+        )),
+        p,
+    )
+    .key("billing-header");
 
     let mut page = col()
         .key("billing-page")
@@ -416,6 +591,11 @@ pub fn view_billing(
     }
 
     // Top 3 summary cards (honest "—" when missing, never "$0")
+    let usage_pct = if total_alloc_gb > 0 {
+        (total_used_gb / total_alloc_gb as f64).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
     let summary_row = row()
         .w_full()
         .gap(12.0)
@@ -424,10 +604,18 @@ pub fn view_billing(
             theme::card(p)
                 .grow(1.0)
                 .min_w(190.0)
+                .gap(6.0)
                 .child(
-                    text("Available Credit")
-                        .font(type_::LABEL)
-                        .color(p.text_muted),
+                    row()
+                        .w_full()
+                        .justify_between()
+                        .center_y()
+                        .child(
+                            text("Available Credit")
+                                .font(type_::LABEL)
+                                .color(p.text_muted),
+                        )
+                        .child(crate::icons::ui_icon(UiIcon::Receipt, 15.0, p.success)),
                 )
                 .child(
                     text(
@@ -440,7 +628,7 @@ pub fn view_billing(
                 )
                 .child(
                     text("Current balance available on account")
-                        .font(type_::LABEL)
+                        .font(theme::font::SMALL)
                         .color(p.text_dim),
                 ),
         )
@@ -448,10 +636,18 @@ pub fn view_billing(
             theme::card(p)
                 .grow(1.0)
                 .min_w(190.0)
+                .gap(6.0)
                 .child(
-                    text("Pending Charges")
-                        .font(type_::LABEL)
-                        .color(p.text_muted),
+                    row()
+                        .w_full()
+                        .justify_between()
+                        .center_y()
+                        .child(
+                            text("Pending Charges")
+                                .font(type_::LABEL)
+                                .color(p.text_muted),
+                        )
+                        .child(crate::icons::ui_icon(UiIcon::Activity, 15.0, p.link)),
                 )
                 .child(
                     text(
@@ -464,7 +660,7 @@ pub fn view_billing(
                 )
                 .child(
                     text("Current billing cycle accrued usage")
-                        .font(type_::LABEL)
+                        .font(theme::font::SMALL)
                         .color(p.text_dim),
                 ),
         )
@@ -472,7 +668,19 @@ pub fn view_billing(
             theme::card(p)
                 .grow(1.0)
                 .min_w(190.0)
-                .child(text("Data Transfer").font(type_::LABEL).color(p.text_muted))
+                .gap(6.0)
+                .child(
+                    row()
+                        .w_full()
+                        .justify_between()
+                        .center_y()
+                        .child(
+                            text("Pooled Bandwidth")
+                                .font(type_::LABEL)
+                                .color(p.text_muted),
+                        )
+                        .child(crate::icons::ui_icon(UiIcon::HardDrive, 15.0, p.link)),
+                )
                 .child(
                     text(if has_usage {
                         format!("{total_used_gb:.1} / {total_alloc_gb} GB")
@@ -483,16 +691,12 @@ pub fn view_billing(
                     .color(p.text),
                 )
                 .child(
-                    text(if has_usage {
-                        format!(
-                            "Used / included across {} servers",
-                            state.fleet.data_usage.len()
-                        )
-                    } else {
-                        "No transfer usage data loaded".to_owned()
-                    })
-                    .font(type_::LABEL)
-                    .color(p.text_dim),
+                    el().w_full().h(4.0).radius(2.0).fill(p.surface_alt).child(
+                        el().w_frac(usage_pct.max(if has_usage { 0.02 } else { 0.0 }))
+                            .h(4.0)
+                            .radius(2.0)
+                            .fill(p.brand_blue),
+                    ),
                 ),
         );
     page = page.child(summary_row);
@@ -558,22 +762,19 @@ pub fn view_billing(
                                     .color(p.text)
                                     .grow(1.0),
                             )
-                            .child(theme::badge(
-                                if ch.ongoing {
-                                    "Ongoing"
-                                } else {
-                                    "Awaiting invoicing"
-                                },
-                                if ch.ongoing { p.accent } else { p.text_muted },
-                                if ch.ongoing {
-                                    p.accent_soft
-                                } else {
-                                    p.surface_alt
-                                },
-                            ))
+                            .child(if ch.ongoing {
+                                theme::status_pill("Ongoing", p.link, p.accent_soft, p.info_border)
+                            } else {
+                                theme::status_pill(
+                                    "Awaiting invoicing",
+                                    p.text_muted,
+                                    p.surface_alt,
+                                    p.border,
+                                )
+                            })
                             .child(
                                 text(format!("${:.2}", ch.total))
-                                    .font(type_::LABEL)
+                                    .font(type_::MONO_CAPTION)
                                     .color(p.text),
                             ),
                     );
@@ -626,9 +827,19 @@ pub fn view_billing(
                                     .grow(1.0),
                             )
                             .child(if inv.paid {
-                                theme::badge("Paid", p.success, p.success_soft)
+                                theme::status_pill(
+                                    "Paid",
+                                    p.success,
+                                    p.success_soft,
+                                    p.success_border,
+                                )
                             } else {
-                                theme::badge("Unpaid", p.warning, p.warning_soft)
+                                theme::status_pill(
+                                    "Unpaid",
+                                    p.warning,
+                                    p.warning_soft,
+                                    p.warning_border,
+                                )
                             })
                             .child(
                                 theme::secondary_btn(
@@ -756,8 +967,12 @@ fn billing_tab_btn(
     p: &ThemePalette,
     on_press: fn(&mut AppState),
 ) -> El {
-    let fg = if active { p.accent } else { p.text_muted };
-    let border = if active { p.accent } else { Color::TRANSPARENT };
+    let fg = if active { p.link } else { p.text_muted };
+    let border = if active {
+        p.brand_blue
+    } else {
+        Color::TRANSPARENT
+    };
     el().key(key)
         .role("button")
         .label(label.to_owned())

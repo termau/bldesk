@@ -23,8 +23,11 @@ fn mono_style() -> TextStyle {
     TextStyle::new(11.5, 400.0).family(Family::SystemMono)
 }
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState, PendingMutation};
-use crate::theme::{ThemePalette, badge, card, danger_btn, pill, primary_btn, secondary_btn};
+use crate::theme::{
+    ThemePalette, badge, card, danger_btn, font, primary_btn, secondary_btn, status_pill,
+};
 
 pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut Cx<AppState>) -> El {
     let srv_id = server.id;
@@ -53,7 +56,7 @@ pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut C
     let auto_enabled = daily_count > 0;
     let shown_sched = schedule_fields(retention.as_ref());
 
-    // 1. Automated Daily Backups banner
+    // 1. Automated Daily Backups banner matching backups-light.png
     let sn_auto = srv_name.clone();
     let auto_card = card(p).child(
         row()
@@ -61,7 +64,16 @@ pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut C
             .justify_between()
             .center_y()
             .flex_wrap()
-            .gap(10.0)
+            .gap(12.0)
+            .child(
+                el().size(36.0, 36.0)
+                    .radius(18.0)
+                    .fill(p.info_soft)
+                    .border(1.0, p.info_border)
+                    .center()
+                    .shrink()
+                    .child(ui_icon(UiIcon::History, 16.0, p.link)),
+            )
             .child(
                 col()
                     .grow(1.0)
@@ -70,11 +82,11 @@ pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut C
                         row()
                             .gap(8.0)
                             .center_y()
-                            .child(text("Automated Daily Backups").font(type_::LABEL).color(p.text))
+                            .child(text("Automated Daily Backups").font(font::CARD_TITLE).color(p.text))
                             .child(if auto_enabled {
-                                badge("Enabled", p.success, p.success_soft)
+                                status_pill("Enabled", p.success, p.success_soft, p.success_border)
                             } else {
-                                badge("Disabled", p.warning, p.warning_soft)
+                                status_pill("Disabled", p.warning, p.warning_soft, p.warning_border)
                             }),
                     )
                     .child(
@@ -83,7 +95,7 @@ pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut C
                         } else {
                             "Automated backups are currently turned off. Enabling keeps two daily backups."
                         })
-                        .font(type_::LABEL)
+                        .font(font::SMALL)
                         .color(p.text_muted),
                     ),
             )
@@ -492,13 +504,36 @@ pub fn view_backups(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut C
             list_card = list_card.child(
                 row()
                     .w_full()
-                    .gap(8.0)
-                    .py(4.0)
+                    .gap(10.0)
+                    .py(8.0)
                     .center_y()
                     .flex_wrap()
-                    .child(text(format!("{bname} (#{bid})")).font(type_::LABEL).color(p.text))
-                    .child(pill(format!("{} GB", bk.min_disk_size), p))
-                    .child(el().grow(1.0))
+                    .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+                    .child(
+                        col()
+                            .grow(1.0)
+                            .min_w(160.0)
+                            .gap(1.0)
+                            .child(
+                                text(bname.clone())
+                                    .font(rune::tok::TextStyle::new(12.5, 600.0))
+                                    .color(p.link),
+                            )
+                            .child(
+                                text(format!("#{bid}"))
+                                    .font(mono_style())
+                                    .color(p.text_dim),
+                            ),
+                    )
+                    .child(
+                        status_pill(
+                            format!("{} GB", bk.min_disk_size),
+                            p.text_muted,
+                            p.surface_alt,
+                            p.border_subtle,
+                        ),
+                    )
+                    .child(status_pill("BACKUP", p.info, p.info_soft, p.info_border))
                     .child(
                         secondary_btn(format!("btn-bk-dl-{bid}"), "Download", p).on_press(
                             move |app: &mut AppState| {

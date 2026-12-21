@@ -20,6 +20,7 @@ use rune_kit::{
     SelectState, TextInput,
 };
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, PendingMutation, ServerTab};
 use crate::theme::{self, ThemePalette};
 
@@ -65,36 +66,30 @@ pub fn view(
     let st = &state.network.load_balancers;
     let lbs = &state.fleet.load_balancers;
 
-    let header = row()
-        .key("lbs-header")
-        .w_full()
-        .gap(10.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
+        .shrink()
         .child(
-            theme::section_header(
-                "High-Availability Load Balancers",
-                Some("Distribute incoming HTTP/HTTPS traffic across backend virtual servers with health checks."),
+            theme::primary_icon_btn(
+                "lb-create-toggle",
+                if st.create_open {
+                    UiIcon::X
+                } else {
+                    UiIcon::Plus
+                },
+                if st.create_open {
+                    "Close"
+                } else {
+                    "Deploy Load Balancer"
+                },
                 p,
             )
-            .grow(1.0)
-            .min_w(200.0),
-        )
-        .child(
-            Button::new(if st.create_open {
-                "Close"
-            } else {
-                "+ Deploy Load Balancer"
-            })
-            .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
             .on_press(|app: &mut AppState| {
                 let s = &mut app.network.load_balancers;
                 s.create_open = !s.create_open;
                 s.create_error = None;
-            })
-            .build(k)
-            .key("lb-create-toggle"),
+            }),
         )
         .child(
             theme::help_link_btn("lb-help", "loadbalancers", p).on_press(
@@ -103,6 +98,16 @@ pub fn view(
                 },
             ),
         );
+
+    let header = theme::page_header(
+        UiIcon::Layers,
+        "High-Availability Load Balancers",
+        Some(lbs.len().to_string()),
+        Some("Distribute incoming HTTP/HTTPS traffic across backend virtual servers with health checks."),
+        Some(right_controls),
+        p,
+    )
+    .key("lbs-header");
 
     let mut page = col()
         .key("lbs-page")
@@ -381,15 +386,10 @@ pub fn view(
         let lb_id = lb.id;
         let lb_name = lb.name.clone();
         let lb_ip = lb.ip.clone();
-        let status_variant = match lb.status {
-            LoadBalancerStatus::Active => BadgeVariant::Success,
-            LoadBalancerStatus::New => BadgeVariant::Warning,
-            LoadBalancerStatus::Errored => BadgeVariant::Danger,
-        };
-        let status_label = match lb.status {
-            LoadBalancerStatus::Active => "active",
-            LoadBalancerStatus::New => "new",
-            LoadBalancerStatus::Errored => "errored",
+        let (status_label, status_fg, status_bg, status_border) = match lb.status {
+            LoadBalancerStatus::Active => ("active", p.success, p.success_soft, p.success_border),
+            LoadBalancerStatus::New => ("new", p.warning, p.warning_soft, p.warning_border),
+            LoadBalancerStatus::Errored => ("errored", p.danger, p.danger_soft, p.danger_border),
         };
         let region_lbl = lb
             .region
@@ -436,7 +436,7 @@ pub fn view(
                     .child(
                         text(format!("{proto}:{port}"))
                             .font(k.ty.mono)
-                            .color(p.accent),
+                            .color(p.link),
                     )
                     .child(spacer())
                     .child(text("➔").color(p.text_muted))
@@ -523,7 +523,7 @@ pub fn view(
                         .fill(p.surface_alt)
                         .radius(k.radius.sm)
                         .border(1.0, p.border_subtle)
-                        .child(text(sname.clone()).font(type_::LABEL).color(p.accent))
+                        .child(text(sname.clone()).font(type_::LABEL).color(p.link))
                         .child(text(format!("({ip})")).font(k.ty.mono).color(p.text_muted))
                         .child(spacer())
                         .child(
@@ -595,8 +595,17 @@ pub fn view(
                             row()
                                 .gap(8.0)
                                 .center_y()
-                                .child(text(lb_name.clone()).font(type_::TITLE).color(p.text))
-                                .child(Badge::new(status_label).variant(status_variant).build(k)),
+                                .child(
+                                    text(lb_name.clone())
+                                        .font(theme::font::CARD_TITLE)
+                                        .color(p.link),
+                                )
+                                .child(theme::status_pill(
+                                    status_label,
+                                    status_fg,
+                                    status_bg,
+                                    status_border,
+                                )),
                         )
                         .child(
                             text(format!("#{lb_id} • Region: {region_lbl}"))
@@ -605,19 +614,21 @@ pub fn view(
                         ),
                 )
                 .child(
-                    Button::new(format!("VIP: {lb_ip} (Copy)"))
-                        .variant(ButtonVariant::Outline)
-                        .control_size(ControlSize::Small)
-                        .on_press(move |app: &mut AppState| {
-                            on_intent(
-                                app,
-                                AppIntent::CopyText {
-                                    label: "Load balancer VIP".to_owned(),
-                                    text: lb_ip_copy.clone(),
-                                },
-                            );
-                        })
-                        .build(k),
+                    theme::secondary_icon_btn(
+                        format!("lb-copy-vip-{lb_id}"),
+                        UiIcon::Copy,
+                        format!("VIP: {lb_ip}"),
+                        p,
+                    )
+                    .on_press(move |app: &mut AppState| {
+                        on_intent(
+                            app,
+                            AppIntent::CopyText {
+                                label: "Load balancer VIP".to_owned(),
+                                text: lb_ip_copy.clone(),
+                            },
+                        );
+                    }),
                 )
                 .child(
                     Button::new("Delete Load Balancer")

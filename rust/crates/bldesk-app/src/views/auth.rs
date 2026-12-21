@@ -12,10 +12,11 @@ use bldesk_core::confirm::{ChangeTarget, ChangeTargetKind, ConfirmRequest, Sever
 use bldesk_core::storage::TokenStatus;
 use rune::tok::{radius, type_};
 use rune::{Cursor, El, TextEdit, col, el, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Switch, TextInput};
+use rune_kit::{Kit, Switch, TextInput};
 
+use crate::icons::{UiIcon, logo_full_el, ui_icon};
 use crate::state::{AppIntent, AppState, PendingMutation};
-use crate::theme::{ThemePalette, badge, danger_btn, secondary_btn};
+use crate::theme::{ThemePalette, danger_btn, primary_btn, secondary_btn, status_pill};
 
 /// Modal state for the API Token Vault.
 #[derive(Default)]
@@ -97,8 +98,29 @@ pub fn view_modal_body(
     let mut body = col()
         .key("auth-modal-body")
         .w_full()
-        .padding(16.0)
-        .gap(16.0);
+        .padding(18.0)
+        .gap(16.0)
+        .child(
+            row()
+                .w_full()
+                .gap(12.0)
+                .center_y()
+                .child(logo_full_el(28.0))
+                .child(
+                    col()
+                        .gap(1.0)
+                        .child(
+                            text("API Token Vault")
+                                .font(crate::theme::font::CARD_TITLE)
+                                .color(p.text),
+                        )
+                        .child(
+                            text("Tokens are encrypted in your operating system keyring.")
+                                .font(crate::theme::font::SMALL)
+                                .color(p.text_muted),
+                        ),
+                ),
+        );
 
     // Configured accounts list
     if !s.profiles.is_empty() {
@@ -146,7 +168,18 @@ pub fn view_modal_body(
 
             let mut actions = row().gap(6.0).center_y().shrink();
             if is_active {
-                actions = actions.child(badge("ACTIVE", rune::Color::WHITE, p.accent));
+                actions = actions.child(
+                    row()
+                        .gap(4.0)
+                        .center_y()
+                        .child(ui_icon(UiIcon::ShieldCheck, 14.0, p.success))
+                        .child(status_pill(
+                            "Active",
+                            p.success,
+                            p.success_soft,
+                            p.success_border,
+                        )),
+                );
             }
             actions = actions
                 .child(
@@ -273,11 +306,7 @@ pub fn view_modal_body(
                         ),
                     );
                 })
-                .child(
-                    text("Generate in mPanel")
-                        .font(type_::LABEL)
-                        .color(p.accent),
-                ),
+                .child(text("Generate in mPanel").font(type_::LABEL).color(p.link)),
         );
 
     let mut form = col()
@@ -396,18 +425,17 @@ pub fn view_modal_body(
         "Save & Encrypt Token"
     };
 
-    form = form.child(
-        Button::new(submit_label)
-            .variant(ButtonVariant::Submit)
-            .control_size(ControlSize::Regular)
-            .disabled(auth.is_validating)
-            .on_press(|st: &mut AppState| {
+    let submit_btn = primary_btn("auth-submit-btn", submit_label, p).w_full();
+    let submit_btn = if auth.is_validating {
+        submit_btn.opacity(0.55)
+    } else {
+        submit_btn.on_press(|st: &mut AppState| {
+            if !st.shell.auth.is_validating {
                 submit_token(st);
-            })
-            .build(k)
-            .w_full()
-            .key("auth-submit-btn"),
-    );
+            }
+        })
+    };
+    form = form.child(submit_btn);
 
     body.child(form)
 }

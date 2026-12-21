@@ -35,8 +35,9 @@ use super::{
     FleetMsg, choice_chip, divider, emit, hint_text, image_display_name, image_to_like,
     multiline_input, single_line_input, size_to_like, tax_code_to_like, templates, warning_banner,
 };
+use crate::icons::distro_logo_el;
 use crate::state::{ActiveSection, AppIntent, AppState, FleetData, PendingMutation};
-use crate::theme::{ThemePalette, badge, card, error_banner, primary_btn, secondary_btn};
+use crate::theme::{ThemePalette, card, error_banner, font, primary_btn, secondary_btn};
 
 /// Web-panel ordering so distribution tiles never reshuffle across API responses.
 const DISTRO_ORDER: &[&str] = &[
@@ -902,23 +903,52 @@ pub fn view_body(s: &AppState, _cx: &mut Cx<AppState>) -> El {
         );
     }
 
-    let mut distro_row = row().gap(6.0).scroll_x();
+    let mut distro_row = row().gap(8.0).scroll_x();
     for d in ordered_distros(&fleet.images) {
         let d_cl = d.clone();
+        let active = c.distro == d;
         distro_row = distro_row.child(
-            choice_chip(
-                format!("create-distro-{d}"),
-                d.clone(),
-                c.distro == d,
-                false,
-                &p,
-            )
-            .on_press(move |st: &mut AppState| emit(st, FleetMsg::SetCreateDistro(d_cl.clone()))),
+            col()
+                .key(format!("create-distro-{d}"))
+                .role("button")
+                .label(d.clone())
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .w(88.0)
+                .h(78.0)
+                .shrink()
+                .center()
+                .gap(6.0)
+                .radius(6.0)
+                .fill(if active {
+                    if p.dark {
+                        Color::srgb_u8(73, 80, 87)
+                    } else {
+                        p.accent_soft
+                    }
+                } else {
+                    p.surface_alt
+                })
+                .border(
+                    if active { 2.0 } else { 1.0 },
+                    if active { p.brand_blue } else { p.border },
+                )
+                .hover_fill(p.hover)
+                .on_press(move |st: &mut AppState| {
+                    emit(st, FleetMsg::SetCreateDistro(d_cl.clone()))
+                })
+                .child(distro_logo_el(Some(&d), 34.0))
+                .child(
+                    text(d.clone())
+                        .font(TextStyle::new(11.5, if active { 600.0 } else { 500.0 }))
+                        .color(if active { p.text } else { p.text_muted }),
+                ),
         );
     }
 
     let versions = filtered_versions(&fleet.images, &c.distro, &c.region);
-    let mut ver_row = row().gap(6.0).w_full().scroll_x();
+    let mut ver_row = row().gap(6.0).scroll_x();
     for v in &versions {
         let slug = v.slug.clone().unwrap_or_default();
         let active = image.and_then(|i| i.slug.as_deref()) == v.slug.as_deref();
@@ -959,7 +989,7 @@ pub fn view_body(s: &AppState, _cx: &mut Cx<AppState>) -> El {
     ));
 
     // --- Step 2: Plan ---
-    let mut ptype_row = row().gap(6.0).w_full().scroll_x();
+    let mut ptype_row = row().gap(6.0).scroll_x();
     for (slug, name) in ordered_plan_types(&fleet.sizes) {
         let slug_cl = slug.clone();
         ptype_row = ptype_row.child(
@@ -1053,26 +1083,51 @@ pub fn view_body(s: &AppState, _cx: &mut Cx<AppState>) -> El {
             .unwrap_or_else(|| "—".to_owned());
         let slug_cl = pl.slug.clone();
 
+        let radio_dot = el()
+            .size(14.0, 14.0)
+            .radius(7.0)
+            .center()
+            .shrink()
+            .border(
+                if is_sel { 4.0 } else { 1.5 },
+                if is_sel { p.brand_blue } else { p.text_dim },
+            )
+            .fill(if is_sel {
+                Color::WHITE
+            } else {
+                Color::TRANSPARENT
+            });
+
         let mut r = row()
             .key(format!("create-plan-{}", pl.slug))
             .role("radio")
             .label(radio_name)
             .w_full()
-            .px(10.0)
-            .py(7.0)
+            .px(12.0)
+            .py(9.0)
             .center_y()
-            .fill(if is_sel { p.accent_soft } else { p.surface })
+            .fill(if is_sel {
+                p.brand_blue.alpha(if p.dark { 0.22 } else { 0.12 })
+            } else {
+                p.surface
+            })
             .child(
-                text(format!(
-                    "{} {} {}{}",
-                    if is_sel { "●" } else { "○" },
-                    pl_like.vcpus,
-                    pl_like.vcpu_units.as_deref().unwrap_or("VCPU"),
-                    if pl_like.vcpus == 1 { "" } else { "s" }
-                ))
-                .w(130.0)
-                .font(type_::LABEL)
-                .color(p.text),
+                row()
+                    .w(130.0)
+                    .gap(8.0)
+                    .center_y()
+                    .shrink()
+                    .child(radio_dot)
+                    .child(
+                        text(format!(
+                            "{} {}{}",
+                            pl_like.vcpus,
+                            pl_like.vcpu_units.as_deref().unwrap_or("VCPU"),
+                            if pl_like.vcpus == 1 { "" } else { "s" }
+                        ))
+                        .font(TextStyle::new(12.0, if is_sel { 600.0 } else { 400.0 }))
+                        .color(p.text),
+                    ),
             )
             .child(
                 text(format!("{} GB", mem as f64 / 1024.0))
@@ -1707,12 +1762,19 @@ fn section_box(
         row()
             .gap(8.0)
             .center_y()
-            .child(badge(step.to_string(), Color::BLACK, p.warning))
             .child(
-                text(title)
-                    .font(TextStyle::new(13.5, 700.0))
-                    .color(p.accent),
-            ),
+                el().size(22.0, 22.0)
+                    .radius(11.0)
+                    .fill(p.brand_gold)
+                    .center()
+                    .shrink()
+                    .child(
+                        text(step.to_string())
+                            .font(font::BADGE)
+                            .color(Color::srgb_u8(33, 37, 41)),
+                    ),
+            )
+            .child(text(title).font(TextStyle::new(13.5, 700.0)).color(p.link)),
     );
     if let Some(act) = action {
         head = head.child(act);

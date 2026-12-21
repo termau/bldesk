@@ -606,6 +606,7 @@ pub(crate) fn choice_chip(
         .fill(bg)
         .border(1.0, border)
         .center()
+        .shrink()
         .child(text(label_str).font(type_::LABEL).color(fg));
     if disabled {
         node = node.opacity(0.45);

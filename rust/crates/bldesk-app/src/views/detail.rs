@@ -16,13 +16,14 @@ use bldesk_core::confirm::{ChangeTarget, ConfirmRequest, Severity};
 use bldesk_core::fleet::action_labels::{describe_action_type, power_action_summary};
 use bldesk_core::fleet::server_status::describe_status;
 use bldesk_core::fleet::threshold_alerts::{alert_count_label, raised_alerts};
-use rune::tok::{radius, type_};
+use rune::tok::type_;
 use rune::{Cx, El, TextEdit, col, el, row, text};
 
+use crate::icons::{UiIcon, distro_logo_el, ui_icon};
 use crate::state::{AppIntent, AppState, PendingMutation, ServerTab};
 use crate::theme::{
-    ThemePalette, action_btn, badge, danger_btn, empty_state, help_link_btn, primary_btn,
-    secondary_btn,
+    ThemePalette, action_btn, empty_state, font, help_link_btn, primary_btn, primary_icon_btn,
+    secondary_btn, status_pill,
 };
 
 use self::settings_tab::SettingsInnerTab;
@@ -281,32 +282,60 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         let sn_reb = srv_name.clone();
         let sn_sd = srv_name.clone();
         power_btns = power_btns
-            .child(secondary_btn("btn-hdr-reboot", "Reboot", &p).on_press(
-                move |app: &mut AppState| {
-                    let intents = update(
-                        app,
-                        DetailMsg::PowerAction {
-                            server_id: srv_id,
-                            server_name: sn_reb.clone(),
-                            action_type: "reboot".to_owned(),
-                        },
-                    );
-                    app.detail.pending_intents.extend(intents);
-                },
-            ))
-            .child(danger_btn("btn-hdr-shutdown", "Shutdown", &p).on_press(
-                move |app: &mut AppState| {
-                    let intents = update(
-                        app,
-                        DetailMsg::PowerAction {
-                            server_id: srv_id,
-                            server_name: sn_sd.clone(),
-                            action_type: "shutdown".to_owned(),
-                        },
-                    );
-                    app.detail.pending_intents.extend(intents);
-                },
-            ));
+            .child(
+                el().key("btn-hdr-reboot")
+                    .role("button")
+                    .label("Reboot")
+                    .help("Reboot")
+                    .focusable(true)
+                    .press_on_return()
+                    .cursor(rune::Cursor::Pointer)
+                    .size(30.0, 30.0)
+                    .radius(6.0)
+                    .fill(p.surface_alt)
+                    .border(1.0, p.border)
+                    .hover_fill(p.hover)
+                    .center()
+                    .on_press(move |app: &mut AppState| {
+                        let intents = update(
+                            app,
+                            DetailMsg::PowerAction {
+                                server_id: srv_id,
+                                server_name: sn_reb.clone(),
+                                action_type: "reboot".to_owned(),
+                            },
+                        );
+                        app.detail.pending_intents.extend(intents);
+                    })
+                    .child(ui_icon(UiIcon::RotateCw, 14.0, p.text_muted)),
+            )
+            .child(
+                el().key("btn-hdr-shutdown")
+                    .role("button")
+                    .label("Shutdown")
+                    .help("Shutdown")
+                    .focusable(true)
+                    .press_on_return()
+                    .cursor(rune::Cursor::Pointer)
+                    .size(30.0, 30.0)
+                    .radius(6.0)
+                    .fill(p.surface_alt)
+                    .border(1.0, p.border)
+                    .hover_fill(p.danger_soft)
+                    .center()
+                    .on_press(move |app: &mut AppState| {
+                        let intents = update(
+                            app,
+                            DetailMsg::PowerAction {
+                                server_id: srv_id,
+                                server_name: sn_sd.clone(),
+                                action_type: "shutdown".to_owned(),
+                            },
+                        );
+                        app.detail.pending_intents.extend(intents);
+                    })
+                    .child(ui_icon(UiIcon::Power, 14.0, p.text_muted)),
+            );
     } else {
         let sn_on = srv_name.clone();
         power_btns = power_btns.child(primary_btn("btn-hdr-power-on", "Power On", &p).on_press(
@@ -326,14 +355,26 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 
     let copy_v4 = primary_v4.clone();
     let mut ip_copy_row = row().gap(6.0).center_y().flex_wrap().child(
-        secondary_btn("btn-hdr-copy-v4", format!("Copy {primary_v4}"), &p).on_press(
-            move |app: &mut AppState| {
+        el().key("btn-hdr-copy-v4")
+            .role("button")
+            .label(format!("Copy {primary_v4}"))
+            .help(format!("Copy {primary_v4}"))
+            .focusable(true)
+            .press_on_return()
+            .cursor(rune::Cursor::Pointer)
+            .on_press(move |app: &mut AppState| {
                 app.detail.push_intent(AppIntent::CopyText {
                     label: copy_v4.clone(),
                     text: copy_v4.clone(),
                 });
-            },
-        ),
+            })
+            .child(
+                row()
+                    .gap(4.0)
+                    .center_y()
+                    .child(ui_icon(UiIcon::Copy, 12.0, p.link))
+                    .child(text("Copy link").font(font::SMALL).color(p.link)),
+            ),
     );
     if let Some(v6) = primary_v6 {
         let v6_c = v6.clone();
@@ -349,11 +390,77 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         );
     }
 
+    let status_fg = if is_running { p.success } else { p.text_muted };
+    let status_bg = if is_running {
+        p.success_soft
+    } else {
+        p.surface_alt
+    };
+    let status_bdr = if is_running {
+        p.success.alpha(0.35)
+    } else {
+        p.border
+    };
+
+    let default_key_btn = el()
+        .key("btn-hdr-key")
+        .role("button")
+        .label("Default Key")
+        .help("Manage SSH key")
+        .focusable(true)
+        .press_on_return()
+        .cursor(rune::Cursor::Pointer)
+        .px(10.0)
+        .py(6.0)
+        .radius(6.0)
+        .fill(p.surface_alt)
+        .border(1.0, p.border)
+        .hover_fill(p.hover)
+        .center()
+        .shrink()
+        .on_press(move |app: &mut AppState| {
+            app.nav.server_tab = ServerTab::Terminal;
+        })
+        .child(
+            row()
+                .gap(5.0)
+                .center_y()
+                .child(ui_icon(UiIcon::KeyRound, 13.0, p.brand_gold))
+                .child(text("Default Key").font(type_::LABEL).color(p.text)),
+        );
+
+    let console_btn = el()
+        .key("btn-hdr-console")
+        .role("button")
+        .label("Console")
+        .help("Open out-of-band console")
+        .focusable(true)
+        .press_on_return()
+        .cursor(rune::Cursor::Pointer)
+        .px(12.0)
+        .py(6.0)
+        .radius(6.0)
+        .fill(p.warning.alpha(0.12))
+        .border(1.0, p.warning.alpha(0.35))
+        .hover_fill(p.warning.alpha(0.20))
+        .center()
+        .shrink()
+        .on_press(move |app: &mut AppState| {
+            app.detail.push_intent(AppIntent::OpenConsole(srv_id));
+        })
+        .child(
+            row()
+                .gap(5.0)
+                .center_y()
+                .child(ui_icon(UiIcon::Terminal, 13.0, p.warning))
+                .child(text("Console").font(type_::LABEL).color(p.warning)),
+        );
+
     let header = col()
         .key("server-detail-header")
         .w_full()
         .gap(8.0)
-        .padding(14.0)
+        .padding(16.0)
         .fill(p.surface)
         .border_sides([0.0, 0.0, 1.0, 0.0], p.border)
         .shrink()
@@ -372,26 +479,24 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                         .gap(8.0)
                         .center_y()
                         .flex_wrap()
+                        .child(distro_logo_el(server.image.distribution.as_deref(), 24.0))
                         .child(
-                            text(format!("Server: {}", server.name))
+                            text("Server:")
+                                .font(rune::TextStyle::new(18.0, 400.0))
+                                .color(p.text_muted),
+                        )
+                        .child(
+                            text(server.name.clone())
                                 .role("heading")
                                 .level(1)
-                                .font(type_::TITLE)
+                                .font(font::PAGE_TITLE)
                                 .color(p.text)
                                 .help(server.name.clone())
                                 .min_w(0.0)
                                 .shrink()
                                 .truncate(),
                         )
-                        .child(badge(
-                            st_desc.label,
-                            if is_running { p.success } else { p.text_muted },
-                            if is_running {
-                                p.success_soft
-                            } else {
-                                p.surface_alt
-                            },
-                        ))
+                        .child(status_pill(st_desc.label, status_fg, status_bg, status_bdr))
                         .child(if has_alert || !raised.is_empty() {
                             let lbl = alert_count_label(
                                 (!raised.is_empty()).then_some(raised.as_slice()),
@@ -418,16 +523,14 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                         .gap(6.0)
                         .center_y()
                         .flex_wrap()
-                        .child(primary_btn("btn-hdr-ssh", "Launch SSH", &p).on_press(
-                            move |app: &mut AppState| {
-                                app.detail.push_intent(AppIntent::OpenSsh(srv_id));
-                            },
-                        ))
-                        .child(secondary_btn("btn-hdr-console", "Console", &p).on_press(
-                            move |app: &mut AppState| {
-                                app.detail.push_intent(AppIntent::OpenConsole(srv_id));
-                            },
-                        ))
+                        .child(default_key_btn)
+                        .child(
+                            primary_icon_btn("btn-hdr-ssh", UiIcon::Terminal, "Launch SSH", &p)
+                                .on_press(move |app: &mut AppState| {
+                                    app.detail.push_intent(AppIntent::OpenSsh(srv_id));
+                                }),
+                        )
+                        .child(console_btn)
                         .child(power_btns)
                         .child(
                             help_link_btn(
@@ -447,12 +550,23 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .child(
             row()
                 .w_full()
-                .gap(10.0)
+                .gap(8.0)
                 .center_y()
                 .flex_wrap()
                 .child(
+                    text(primary_v4.clone())
+                        .font(rune::TextStyle::new(12.0, 500.0).mono())
+                        .color(p.text),
+                )
+                .child(
+                    text(format!("· #{srv_id} ·"))
+                        .font(font::SMALL)
+                        .color(p.text_muted),
+                )
+                .child(ip_copy_row)
+                .child(
                     text(format!(
-                        "#{srv_id} · {} · {} vCPUs / {ram_gb} GB RAM / {} GB Disk · {}",
+                        "· {} · {} vCPUs / {ram_gb} GB RAM / {} GB Disk · {}",
                         server.region.name,
                         server.vcpus,
                         server.disk,
@@ -462,12 +576,11 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                             .as_deref()
                             .unwrap_or(&server.image.name)
                     ))
-                    .font(type_::LABEL)
+                    .font(font::SMALL)
                     .color(p.text_muted)
                     .min_w(0.0)
                     .wrap(),
-                )
-                .child(ip_copy_row),
+                ),
         );
 
     // Scrollable tab bar covering ALL 11 ServerTab variants cleanly even at narrow / 150% zoom!
@@ -491,20 +604,28 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .label(t.label())
                 .focusable(true)
                 .press_on_return()
-                .px(10.0)
-                .py(5.0)
-                .radius(radius::SM)
-                .fill(if sel { p.accent_soft } else { p.surface_alt })
-                .border(1.0, if sel { p.accent } else { p.border_subtle })
+                .px(11.0)
+                .py(6.0)
+                .radius(6.0)
+                .fill(if sel {
+                    p.brand_blue
+                } else {
+                    rune::Color::TRANSPARENT
+                })
+                .hover_fill(if sel { p.brand_blue_hover } else { p.hover })
                 .cursor(rune::Cursor::Pointer)
                 .on_press(move |app: &mut AppState| {
                     app.nav.server_tab = t;
                 })
-                .child(text(t.label()).font(type_::LABEL).color(if sel {
-                    p.accent
-                } else {
-                    p.text_muted
-                })),
+                .child(
+                    text(t.label())
+                        .font(rune::TextStyle::new(12.0, if sel { 600.0 } else { 400.0 }))
+                        .color(if sel {
+                            rune::Color::WHITE
+                        } else {
+                            p.text_muted
+                        }),
+                ),
         );
     }
 
@@ -522,23 +643,26 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         ServerTab::Cancel => recovery_cancel::view_cancel(s, server, &p, cx),
     };
 
-    col()
+    let compact_nav = cx.window_size().0 < crate::shell::COMPACT_NAV_WIDTH;
+    let mut root = col()
         .key("server-detail-root")
         .w_full()
         .h_full()
         .min_h(0.0)
         .fill(p.bg)
-        .child(header)
-        .child(tab_bar)
-        .child(
-            col()
-                .grow(1.0)
-                .min_h(0.0)
-                .w_full()
-                .scroll(rune::ScrollSpec::default())
-                .padding(14.0)
-                .child(content),
-        )
+        .child(header);
+    if compact_nav {
+        root = root.child(tab_bar);
+    }
+    root.child(
+        col()
+            .grow(1.0)
+            .min_h(0.0)
+            .w_full()
+            .scroll(rune::ScrollSpec::default())
+            .padding(14.0)
+            .child(content),
+    )
 }
 
 #[cfg(test)]

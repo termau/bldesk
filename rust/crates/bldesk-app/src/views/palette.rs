@@ -18,6 +18,7 @@ use rune::tok::{radius, type_};
 use rune::{Cursor, El, ScrollSpec, TextEdit, col, el, row, spacer, text};
 use rune_kit::{Kit, TextInput};
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{ActiveSection, AppIntent, AppState, LocalTagMutation, ServerTab};
 use crate::theme::{ThemePalette, badge, primary_btn, secondary_btn};
 
@@ -712,15 +713,19 @@ pub fn view_overlay(
     let search_bar = row()
         .w_full()
         .px(14.0)
-        .py(10.0)
+        .py(11.0)
         .gap(10.0)
         .center_y()
-        .fill(p.surface_alt)
-        .child(
-            text(if is_verb { "⚡" } else { "⌕" })
-                .font(type_::TITLE)
-                .color(if is_verb { p.warning } else { p.accent }),
-        )
+        .fill(p.surface)
+        .child(ui_icon(
+            if is_verb {
+                UiIcon::Terminal
+            } else {
+                UiIcon::Search
+            },
+            16.0,
+            if is_verb { p.warning } else { p.link },
+        ))
         .child(
             TextInput::new(&pal.query)
                 .placeholder("Search, or type a command: restart wp-*, ssh jumpbox, backup db …")
@@ -733,7 +738,14 @@ pub fn view_overlay(
                 .key("palette-input")
                 .grow(1.0),
         )
-        .child(badge("ESC", p.text_muted, p.surface));
+        .child(
+            el().px(6.0)
+                .py(2.0)
+                .radius(4.0)
+                .fill(p.surface_alt)
+                .border(1.0, p.border)
+                .child(text("ESC").font(type_::MONO_CAPTION).color(p.text_muted)),
+        );
 
     let mut panel = col()
         .key("palette-panel")
@@ -742,7 +754,8 @@ pub fn view_overlay(
         .w(600.0)
         .max_w(640.0)
         .max_h(520.0)
-        .radius(radius::MD)
+        .radius(10.0)
+        .clip_rounded(10.0)
         .fill(p.surface)
         .border(1.0, p.border)
         .child(search_bar)
@@ -883,17 +896,17 @@ pub fn view_overlay(
                     let action = r.action;
                     let mut left = col().grow(1.0).shrink().gap(2.0).child(
                         text(r.title).font(type_::LABEL).color(if selected {
-                            rune::Color::WHITE
+                            p.link
                         } else {
                             p.text
                         }),
                     );
                     if let Some(sub) = r.subtitle {
-                        left = left.child(text(sub).font(type_::LABEL).color(if selected {
-                            rune::Color::WHITE.alpha(0.82)
-                        } else {
-                            p.text_muted
-                        }));
+                        left = left.child(
+                            text(sub)
+                                .font(crate::theme::font::SMALL)
+                                .color(p.text_muted),
+                        );
                     }
                     let row_el = row()
                         .key(r.key)
@@ -904,8 +917,16 @@ pub fn view_overlay(
                         .gap(10.0)
                         .center_y()
                         .radius(radius::SM)
-                        .fill(if selected { p.accent } else { p.surface })
-                        .hover_fill(if selected { p.accent } else { p.hover })
+                        .fill(if selected { p.accent_soft } else { p.surface })
+                        .border(
+                            1.0,
+                            if selected {
+                                p.info_border
+                            } else {
+                                rune::Color::TRANSPARENT
+                            },
+                        )
+                        .hover_fill(if selected { p.accent_soft } else { p.hover })
                         .focusable(true)
                         .press_on_return()
                         .cursor(Cursor::Pointer)
@@ -918,16 +939,8 @@ pub fn view_overlay(
                         .child(left)
                         .child(badge(
                             r.category,
-                            if selected {
-                                rune::Color::WHITE
-                            } else {
-                                p.text_muted
-                            },
-                            if selected {
-                                rune::Color::WHITE.alpha(0.22)
-                            } else {
-                                p.surface_alt
-                            },
+                            if selected { p.link } else { p.text_muted },
+                            if selected { p.surface } else { p.surface_alt },
                         ));
                     let _ = action;
                     list = list.child(row_el);
@@ -944,8 +957,8 @@ pub fn view_overlay(
         .gap(14.0)
         .fill(p.surface_alt)
         .child(
-            text("↑↓ Navigate   ↵ Select   Esc Close")
-                .font(type_::LABEL)
+            text("↑↓ Navigate · Enter Select · Esc Close")
+                .font(type_::MONO_CAPTION)
                 .color(p.text_muted),
         )
         .child(spacer())
@@ -955,8 +968,8 @@ pub fn view_overlay(
             } else {
                 "Type ? for commands"
             })
-            .font(type_::LABEL)
-            .color(p.accent),
+            .font(crate::theme::font::SMALL)
+            .color(p.link),
         );
     panel = panel
         .child(el().w_full().h(1.0).fill(p.border_subtle))

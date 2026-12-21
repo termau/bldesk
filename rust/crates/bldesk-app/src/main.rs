@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod async_io;
+pub mod icons;
 pub mod shell;
 pub mod state;
 pub mod theme;
@@ -484,13 +485,26 @@ mod tests {
                         "expected compact nav at {w}x{h} zoom={z} (eff_w={eff_w})"
                     );
                 } else {
+                    // With a server selected (default demo fixture), the rail + sub-nav appear.
                     assert!(
                         rt.find("nav-col-sections").is_some(),
-                        "expected dual nav at {w}x{h} zoom={z} (eff_w={eff_w})"
+                        "expected primary rail at {w}x{h} zoom={z} (eff_w={eff_w})"
                     );
                     assert!(rt.find("nav-col-servers").is_some());
                     assert!(rt.find("nav-col-sections-scroll").is_some());
                     assert!(rt.find("nav-col-servers-scroll").is_some());
+                    // Clearing the selected server expands the sidebar and hides the sub-nav.
+                    rt.update(|s, _| {
+                        s.nav.section = ActiveSection::Servers;
+                        s.nav.selected_server_id = None;
+                    });
+                    rt.frame(0.0);
+                    assert!(rt.find("nav-col-sections").is_some());
+                    assert!(rt.find("nav-col-sections-scroll").is_some());
+                    assert!(
+                        rt.find("nav-col-servers").is_none(),
+                        "server sub-nav should be hidden when no server is selected"
+                    );
                 }
                 assert!((rt.zoom() - z).abs() < 0.001);
             }

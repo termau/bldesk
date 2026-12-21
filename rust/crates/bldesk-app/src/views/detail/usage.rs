@@ -8,8 +8,8 @@
 
 use bldesk_core::api::schema::{SampleSet, Server};
 use rune::tok::{Family, TextStyle, radius, type_};
-use rune::{Color, Cx, El, LineCap, Shape, canvas, col, el, row, text};
-use rune_kit::{LineChart, SegmentedControl};
+use rune::{Color, Cursor, Cx, El, LineCap, Shape, canvas, col, el, row, text};
+use rune_kit::LineChart;
 
 fn mono_style() -> TextStyle {
     TextStyle::new(11.5, 400.0).family(Family::SystemMono)
@@ -20,7 +20,7 @@ fn to_f32(vals: &[f64]) -> Vec<f32> {
 }
 
 use crate::state::{AppIntent, AppState};
-use crate::theme::{ThemePalette, card, pill};
+use crate::theme::{ThemePalette, card, font};
 
 /// Time window selector matching `ServerUsage.tsx`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -432,36 +432,71 @@ fn multi_axis_activity_overview(
 
     let legend = row()
         .w_full()
-        .gap(14.0)
+        .gap(16.0)
         .flex_wrap()
-        .center_y()
-        .child(legend_item("CPU Usage (%)", cpu_color, p))
+        .center()
+        .py(4.0)
+        .child(legend_item("CPU Usage", cpu_color, p))
         .child(if !series.memory_unavailable {
-            legend_item("Memory Usage (GB)", mem_color, p)
+            legend_item("Memory Usage", mem_color, p)
         } else {
             el()
         })
-        .child(legend_item("Disk Activity (MB/s)", disk_color, p))
-        .child(legend_item("Network Activity (KBps/MBps)", net_color, p));
+        .child(legend_item("Network Activity", net_color, p))
+        .child(legend_item("Disk Activity", disk_color, p));
+
+    let ov_cpu = calc_stats(&series.cpu);
+    let ov_mem = calc_stats(&series.mem_gb);
+    let ov_net = calc_stats(&series.net_io_kbps);
+    let ov_disk = calc_stats(&series.disk_io_kbps);
+    let mut summary_rows = vec![(
+        "CPU Usage",
+        cpu_color,
+        fmt_pct(ov_cpu.avg),
+        fmt_pct(ov_cpu.max),
+        fmt_pct(ov_cpu.cur),
+    )];
+    if !series.memory_unavailable {
+        summary_rows.push((
+            "Memory Usage",
+            mem_color,
+            fmt_gb(ov_mem.avg),
+            fmt_gb(ov_mem.max),
+            fmt_gb(ov_mem.cur),
+        ));
+    }
+    summary_rows.push((
+        "Network Activity",
+        net_color,
+        fmt_rate(ov_net.avg),
+        fmt_rate(ov_net.max),
+        fmt_rate(ov_net.cur),
+    ));
+    summary_rows.push((
+        "Disk Activity",
+        disk_color,
+        fmt_rate(ov_disk.avg),
+        fmt_rate(ov_disk.max),
+        fmt_rate(ov_disk.cur),
+    ));
 
     card(p)
         .key("usage-card-overview")
+        .gap(12.0)
         .child(
-            row()
+            col()
                 .w_full()
-                .justify_between()
-                .center_y()
+                .gap(2.0)
                 .child(
-                    col()
-                        .gap(2.0)
-                        .child(text("Activity Overview (Multi-Axis)").font(type_::LABEL).color(p.text))
-                        .child(
-                            text("Normalized 0–100% plot · dual left/right scales · exact multi-unit readout")
-                                .font(type_::LABEL)
-                                .color(p.text_muted),
-                        ),
+                    text("Activity Overview")
+                        .font(font::CARD_TITLE)
+                        .color(p.text),
                 )
-                .child(pill("Canvas Shape", p)),
+                .child(
+                    text("5 minute average")
+                        .font(font::SMALL)
+                        .color(p.text_muted),
+                ),
         )
         .child(
             row()
@@ -479,8 +514,9 @@ fn multi_axis_activity_overview(
                 )
                 .child(right_labels),
         )
-        .child(legend)
         .child(tooltip)
+        .child(legend)
+        .child(colored_stat_table(&summary_rows, p))
 }
 
 fn legend_item(label: &str, color: Color, p: &ThemePalette) -> El {
@@ -491,42 +527,135 @@ fn legend_item(label: &str, color: Color, p: &ThemePalette) -> El {
         .child(text(label).font(type_::LABEL).color(p.text_muted))
 }
 
-fn stat_table(rows: &[(&str, String, String, String)], p: &ThemePalette) -> El {
-    let mut t = col().w_full().gap(2.0);
+fn colored_stat_table(rows: &[(&str, Color, String, String, String)], p: &ThemePalette) -> El {
+    let mut t = col().w_full().gap(0.0);
     t = t.child(
         row()
             .w_full()
-            .py(3.0)
+            .py(6.0)
             .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
             .child(
                 text("Metric")
                     .grow(1.0)
-                    .font(type_::LABEL)
-                    .color(p.text_dim),
+                    .font(font::SMALL)
+                    .color(p.text_muted),
             )
-            .child(text("Average").w(86.0).font(type_::LABEL).color(p.text_dim))
-            .child(text("Maximum").w(86.0).font(type_::LABEL).color(p.text_dim))
-            .child(text("Current").w(86.0).font(type_::LABEL).color(p.text_dim)),
+            .child(
+                row()
+                    .w(104.0)
+                    .justify_end()
+                    .child(text("Average").font(font::SMALL).color(p.text_muted)),
+            )
+            .child(
+                row()
+                    .w(104.0)
+                    .justify_end()
+                    .child(text("Maximum").font(font::SMALL).color(p.text_muted)),
+            )
+            .child(
+                row()
+                    .w(104.0)
+                    .justify_end()
+                    .child(text("Current").font(font::SMALL).color(p.text_muted)),
+            ),
+    );
+    for (name, dot_color, avg, max, cur) in rows {
+        t = t.child(
+            row()
+                .w_full()
+                .py(7.0)
+                .center_y()
+                .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+                .child(
+                    row()
+                        .grow(1.0)
+                        .gap(8.0)
+                        .center_y()
+                        .child(el().size(8.0, 8.0).radius(4.0).fill(*dot_color))
+                        .child(text(*name).font(font::LABEL).color(p.text)),
+                )
+                .child(
+                    row()
+                        .w(104.0)
+                        .justify_end()
+                        .child(text(avg.clone()).font(mono_style()).color(p.text_muted)),
+                )
+                .child(
+                    row()
+                        .w(104.0)
+                        .justify_end()
+                        .child(text(max.clone()).font(mono_style()).color(p.text_muted)),
+                )
+                .child(
+                    row().w(104.0).justify_end().child(
+                        text(cur.clone())
+                            .font(TextStyle::new(11.5, 700.0).family(Family::SystemMono))
+                            .color(p.text),
+                    ),
+                ),
+        );
+    }
+    t
+}
+
+fn stat_table(rows: &[(&str, String, String, String)], p: &ThemePalette) -> El {
+    let mut t = col().w_full().gap(0.0);
+    t = t.child(
+        row()
+            .w_full()
+            .py(5.0)
+            .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
+            .child(
+                text("Metric")
+                    .grow(1.0)
+                    .font(font::SMALL)
+                    .color(p.text_muted),
+            )
+            .child(
+                row()
+                    .w(96.0)
+                    .justify_end()
+                    .child(text("Average").font(font::SMALL).color(p.text_muted)),
+            )
+            .child(
+                row()
+                    .w(96.0)
+                    .justify_end()
+                    .child(text("Maximum").font(font::SMALL).color(p.text_muted)),
+            )
+            .child(
+                row()
+                    .w(96.0)
+                    .justify_end()
+                    .child(text("Current").font(font::SMALL).color(p.text_muted)),
+            ),
     );
     for (name, avg, max, cur) in rows {
         t = t.child(
             row()
                 .w_full()
-                .py(3.0)
+                .py(5.0)
+                .border_sides([0.0, 0.0, 1.0, 0.0], p.border_subtle)
                 .child(text(*name).grow(1.0).font(type_::LABEL).color(p.text))
                 .child(
-                    text(avg.clone())
-                        .w(86.0)
-                        .font(mono_style())
-                        .color(p.text_muted),
+                    row()
+                        .w(96.0)
+                        .justify_end()
+                        .child(text(avg.clone()).font(mono_style()).color(p.text_muted)),
                 )
                 .child(
-                    text(max.clone())
-                        .w(86.0)
-                        .font(mono_style())
-                        .color(p.text_muted),
+                    row()
+                        .w(96.0)
+                        .justify_end()
+                        .child(text(max.clone()).font(mono_style()).color(p.text_muted)),
                 )
-                .child(text(cur.clone()).w(86.0).font(mono_style()).color(p.text)),
+                .child(
+                    row().w(96.0).justify_end().child(
+                        text(cur.clone())
+                            .font(TextStyle::new(11.5, 700.0).family(Family::SystemMono))
+                            .color(p.text),
+                    ),
+                ),
         );
     }
     t
@@ -555,29 +684,31 @@ pub fn view_usage(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut Cx<
 
     let series = extract_series(&samples);
 
-    // Header with Day/Week/Month/Year selector
-    let header = row()
-        .w_full()
-        .gap(10.0)
-        .center_y()
-        .justify_between()
-        .flex_wrap()
-        .child(
-            col()
-                .gap(2.0)
-                .child(text("Usage & Metrics").font(type_::TITLE).color(p.text))
-                .child(
-                    text(window.granularity())
-                        .font(type_::LABEL)
-                        .color(p.text_muted),
-                ),
-        )
-        .child(
-            SegmentedControl::new(&["Day", "Week", "Month", "Year"], Some(window.index()))
-                .fit()
-                .on_pick(move |app: &mut AppState, idx, _| {
-                    let next = UsageWindow::from_index(idx);
-                    app.detail.usage_window = next;
+    // Header with Day/Week/Month/Year segmented pills matching usage-showcase-dark.png
+    let mut range_pills = row().key("usage-window-selector").gap(4.0).center_y();
+    for &w in UsageWindow::ALL {
+        let active = w == window;
+        let label = match w {
+            UsageWindow::Day => "Day",
+            UsageWindow::Week => "Week",
+            UsageWindow::Month => "Month",
+            UsageWindow::Year => "Year",
+        };
+        range_pills = range_pills.child(
+            el().key(format!("usage-win-{}", w.range_key()))
+                .role("button")
+                .label(label)
+                .focusable(true)
+                .press_on_return()
+                .cursor(Cursor::Pointer)
+                .px(12.0)
+                .py(6.0)
+                .radius(6.0)
+                .fill(if active { p.brand_blue } else { p.surface })
+                .border(1.0, if active { p.brand_blue } else { p.border })
+                .hover_fill(if active { p.brand_blue_hover } else { p.hover })
+                .on_press(move |app: &mut AppState| {
+                    app.detail.usage_window = w;
                     app.detail.usage_hover_overview = None;
                     app.detail.usage_hover_cpu = None;
                     app.detail.usage_hover_ram = None;
@@ -585,11 +716,28 @@ pub fn view_usage(s: &AppState, server: &Server, p: &ThemePalette, _cx: &mut Cx<
                     app.detail.usage_hover_disk = None;
                     app.detail.push_intent(AppIntent::LoadSampleSets {
                         server_id: srv_id,
-                        range_key: next.range_key().to_owned(),
+                        range_key: w.range_key().to_owned(),
                     });
                 })
-                .build(&kit)
-                .key("usage-window-selector"),
+                .child(
+                    text(label)
+                        .font(TextStyle::new(12.0, if active { 600.0 } else { 500.0 }))
+                        .color(if active { Color::WHITE } else { p.text_muted }),
+                ),
+        );
+    }
+
+    let header = row()
+        .w_full()
+        .gap(12.0)
+        .center_y()
+        .justify_between()
+        .flex_wrap()
+        .child(range_pills)
+        .child(
+            text(window.granularity())
+                .font(font::SMALL)
+                .color(p.text_muted),
         );
 
     // Pooled / Server Data Transfer progress bar

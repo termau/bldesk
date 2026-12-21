@@ -15,8 +15,11 @@ use rune::tok::{radius, type_};
 use rune::{El, ScrollSpec, TextEdit, col, row, spacer, text};
 use rune_kit::{Kit, SegmentedControl, Switch, TextInput};
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, LocalTagMutation, PendingMutation};
-use crate::theme::{ThemePalette, badge, card, help_link_btn, primary_btn, secondary_btn};
+use crate::theme::{
+    ThemePalette, badge, card, help_link_btn, page_header, primary_btn, secondary_btn,
+};
 use crate::zoom::{ZoomAction, step_zoom};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,35 +207,18 @@ pub fn view(
         )
     };
 
-    let header = row()
-        .w_full()
-        .gap(12.0)
-        .center_y()
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .gap(2.0)
-                .child(
-                    text("Settings")
-                        .role("heading")
-                        .level(2)
-                        .font(type_::TITLE)
-                        .color(p.text),
-                )
-                .child(
-                    text("Preferences for this device. They are not saved to your BinaryLane account.")
-                        .font(type_::LABEL)
-                        .color(p.text_muted),
-                ),
-        )
-        .child(
-            help_link_btn("settings-help-btn", "settings", p).on_press(
-                move |st: &mut AppState| {
-                    on_intent(st, AppIntent::OpenHelp("settings".to_owned()));
-                },
-            ),
-        );
+    let header = page_header(
+        UiIcon::Settings,
+        "Settings",
+        None,
+        Some("Preferences for this device. They are not saved to your BinaryLane account."),
+        Some(help_link_btn("settings-help-btn", "settings", p).on_press(
+            move |st: &mut AppState| {
+                on_intent(st, AppIntent::OpenHelp("settings".to_owned()));
+            },
+        )),
+        p,
+    );
 
     // 1. Appearance + Zoom Card
     let zoom_pct = (s.zoom * 100.0).round() as u32;

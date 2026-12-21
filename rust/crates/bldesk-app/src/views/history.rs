@@ -12,8 +12,11 @@ use rune::tok::{radius, type_};
 use rune::{Cursor, El, ScrollSpec, TextEdit, col, el, row, spacer, text};
 use rune_kit::{Kit, SegmentedControl, TextInput};
 
+use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, PendingMutation};
-use crate::theme::{ThemePalette, badge, card, empty_state, help_link_btn, secondary_btn};
+use crate::theme::{
+    ThemePalette, badge, card, empty_state, help_link_btn, page_header, secondary_btn, status_pill,
+};
 
 /// Outcome filter chip selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -71,13 +74,13 @@ pub struct HistoryUiState {
 fn outcome_badge<'a>(
     outcome: ChangeOutcome,
     p: &ThemePalette,
-) -> (&'a str, rune::Color, rune::Color) {
+) -> (&'a str, rune::Color, rune::Color, rune::Color) {
     match outcome {
-        ChangeOutcome::Submitted => ("Submitted", p.accent, p.accent_soft),
-        ChangeOutcome::Completed => ("Completed", p.success, p.success_soft),
-        ChangeOutcome::Errored => ("Errored", p.danger, p.danger_soft),
-        ChangeOutcome::Failed => ("Failed", p.danger, p.danger_soft),
-        ChangeOutcome::LostTrack => ("Lost track", p.warning, p.warning_soft),
+        ChangeOutcome::Submitted => ("Submitted", p.link, p.accent_soft, p.info_border),
+        ChangeOutcome::Completed => ("Completed", p.success, p.success_soft, p.success_border),
+        ChangeOutcome::Errored => ("Errored", p.danger, p.danger_soft, p.danger_border),
+        ChangeOutcome::Failed => ("Failed", p.danger, p.danger_soft, p.danger_border),
+        ChangeOutcome::LostTrack => ("Lost track", p.warning, p.warning_soft, p.warning_border),
     }
 }
 
@@ -157,77 +160,50 @@ pub fn view(
         "changes"
     };
 
-    // Header
-    let header = row()
-        .w_full()
-        .gap(12.0)
+    let right_controls = row()
+        .gap(8.0)
         .center_y()
-        .flex_wrap()
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .gap(2.0)
-                .child(
-                    row()
-                        .gap(8.0)
-                        .center_y()
-                        .child(
-                            text("History")
-                                .role("heading")
-                                .level(2)
-                                .font(type_::TITLE)
-                                .color(p.text),
-                        )
-                        .child(badge(
-                            format!("{total_count} {count_word}"),
-                            p.text_muted,
-                            p.surface_alt,
-                        )),
-                )
-                .child(
-                    text(format!(
-                        "Every change confirmed in BLDesk on {profile_name}, with what was confirmed and how it ended. Stored locally on this machine."
-                    ))
-                    .font(type_::LABEL)
-                    .color(p.text_muted)
-                    .wrap(),
-                ),
-        )
-        .child(
-            row()
-                .gap(8.0)
-                .center_y()
-                .shrink()
-                .child({
-                    let pid = profile_id.clone();
-                    let pname = profile_name.clone();
-                    let btn = secondary_btn("history-clear-btn", "Clear", p);
-                    if total_count > 0 {
-                        btn.on_press(move |st: &mut AppState| {
-                            let mut req = ConfirmRequest::new("Clear history", pname.clone())
-                                .summary(format!(
-                                    "Delete the local record of {total_count} {count_word} on this account. This only affects BLDesk's own log — nothing on BinaryLane changes."
-                                ))
-                                .severity(Severity::Destructive)
-                                .log(false);
-                            req.confirm_label = Some("Clear history".to_owned());
-                            st.shell.pending_clear_history_profile_id = Some(pid.clone());
-                            on_intent(
-                                st,
-                                AppIntent::OpenConfirm(req, PendingMutation::LocalOnly { tag_action: None }),
-                            );
-                        })
-                    } else {
-                        btn.opacity(0.45)
-                    }
+        .shrink()
+        .child({
+            let pid = profile_id.clone();
+            let pname = profile_name.clone();
+            let btn = secondary_btn("history-clear-btn", "Clear", p);
+            if total_count > 0 {
+                btn.on_press(move |st: &mut AppState| {
+                    let mut req = ConfirmRequest::new("Clear history", pname.clone())
+                        .summary(format!(
+                            "Delete the local record of {total_count} {count_word} on this account. This only affects BLDesk's own log — nothing on BinaryLane changes."
+                        ))
+                        .severity(Severity::Destructive)
+                        .log(false);
+                    req.confirm_label = Some("Clear history".to_owned());
+                    st.shell.pending_clear_history_profile_id = Some(pid.clone());
+                    on_intent(
+                        st,
+                        AppIntent::OpenConfirm(req, PendingMutation::LocalOnly { tag_action: None }),
+                    );
                 })
-                .child(help_link_btn("history-help-btn", "history", p).on_press(
-                    move |st: &mut AppState| {
-                        on_intent(st, AppIntent::OpenHelp("history".to_owned()));
-                    },
-                )),
-        );
+            } else {
+                btn.opacity(0.45)
+            }
+        })
+        .child(help_link_btn("history-help-btn", "history", p).on_press(
+            move |st: &mut AppState| {
+                on_intent(st, AppIntent::OpenHelp("history".to_owned()));
+            },
+        ));
+
+    let sub = format!(
+        "Every change confirmed in BLDesk on {profile_name}, with what was confirmed and how it ended. Stored locally on this machine."
+    );
+    let header = page_header(
+        UiIcon::History,
+        "History",
+        Some(format!("{total_count} {count_word}")),
+        Some(&sub),
+        Some(right_controls),
+        p,
+    );
 
     // Filter bar
     let active_idx = OutcomeFilter::ALL
@@ -284,7 +260,7 @@ pub fn view(
                 || entry.detail.is_some()
                 || entry.summary.is_some();
 
-            let (o_label, o_fg, o_bg) = outcome_badge(entry.outcome, p);
+            let (o_label, o_fg, o_bg, o_border) = outcome_badge(entry.outcome, p);
             let target_display = match &entry.target.id {
                 Some(bldesk_core::history::TargetId::Number(n)) => {
                     format!("{} #{n}", entry.target.name)
@@ -329,12 +305,12 @@ pub fn view(
                     ChangeSeverity::Destructive => "DESTRUCTIVE",
                     ChangeSeverity::Normal => "",
                 };
-                head_row = head_row.child(badge(sev_txt, sev_fg, sev_bg));
+                head_row = head_row.child(status_pill(sev_txt, sev_fg, sev_bg, p.danger_border));
             }
             if entry.source == ChangeSource::Palette {
                 head_row = head_row.child(badge("Palette", p.info, p.info_soft));
             }
-            head_row = head_row.child(badge(o_label, o_fg, o_bg));
+            head_row = head_row.child(status_pill(o_label, o_fg, o_bg, o_border));
 
             let mut row_card = card(p)
                 .key(format!("history-entry-{id_str}"))

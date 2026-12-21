@@ -26,6 +26,7 @@ use rune_kit::{
     ZoomPan,
 };
 
+use crate::icons::{UiIcon, ui_icon};
 use crate::state::{AppIntent, AppState, ServerTab};
 use crate::theme::{self, ThemePalette};
 use crate::views::network::firewall::FirewallViewState;
@@ -278,32 +279,28 @@ fn level_color(level: Option<AuditLevel>) -> Color {
 pub fn render_svg_document(layout: &Layout, dark: bool, show_public: bool) -> String {
     let w = layout.width.ceil().max(1.0) as u32;
     let h = layout.height.ceil().max(1.0) as u32;
-    let (bg, card_fill, card_stroke, fg, muted, vpc_fill, vpc_stroke, edge_brand, grid_col) =
-        if dark {
-            (
-                "#1c2024",
-                "#2b3035",
-                "#3d4349",
-                "#f8f9fa",
-                "#9aa4b2",
-                "#017cb618",
-                "#017cb699",
-                "#2997d8",
-                "#ffffff0d",
-            )
-        } else {
-            (
-                "#f8f9fa",
-                "#ffffff",
-                "#ced4da",
-                "#212529",
-                "#6c757d",
-                "#017cb60c",
-                "#017cb666",
-                "#017cb6",
-                "#21252910",
-            )
-        };
+    let (
+        bg,
+        card_fill,
+        card_stroke,
+        fg,
+        muted,
+        vpc_fill,
+        vpc_stroke,
+        edge_brand,
+        grid_col,
+        vpc_label,
+    ) = if dark {
+        (
+            "#1e2226", "#23272b", "#373b3e", "#f8f9fa", "#adb5bd", "#2b3035", "#017cb6", "#017cb6",
+            "#2a2f35", "#4fb3e8",
+        )
+    } else {
+        (
+            "#f1f3f5", "#f8f9fa", "#ced4da", "#212529", "#6c757d", "#ffffff", "#017cb6", "#017cb6",
+            "#dee2e6", "#017cb6",
+        )
+    };
 
     let mut s = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">\n\
@@ -331,11 +328,11 @@ pub fn render_svg_document(layout: &Layout, dark: bool, show_public: bool) -> St
             GroupKind::NoVpc => ("none", "#6c757d", " stroke-dasharray=\"5 4\""),
         };
         s.push_str(&format!(
-            "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" rx=\"10\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"1.25\"{dash}/>\n",
+            "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" rx=\"10\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"1.5\"{dash}/>\n",
             g.x, g.y, g.w, g.h
         ));
         s.push_str(&format!(
-            "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{fg}\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"700\">{}</text>\n",
+            "<text x=\"{:.1}\" y=\"{:.1}\" fill=\"{vpc_label}\" font-family=\"DejaVu Sans\" font-size=\"11\" font-weight=\"700\">{}</text>\n",
             g.x + 14.0,
             g.y + 18.0,
             xml_escape(&g.label)
@@ -573,34 +570,38 @@ pub fn view(
         }
     );
 
-    let toolbar = row()
-        .key("map-toolbar")
-        .w_full()
-        .gap(8.0)
+    let right_toolbar = row()
+        .gap(6.0)
         .center_y()
         .flex_wrap()
         .child(
-            theme::section_header("Network Map", Some(&subtitle), p)
-                .grow(1.0)
-                .min_w(200.0),
-        )
-        .child(
             TextInput::new(&st.search)
                 .placeholder("Find a server or address")
-                .width(Some(170.0))
+                .width(Some(175.0))
                 .on_edit(|app: &mut AppState| &mut app.network.map.search)
                 .build(k)
                 .key("map-search"),
         )
         .child(
-            Switch::new(st.show_public)
-                .label("Public paths")
-                .on_toggle(|app: &mut AppState| {
-                    let st = &mut app.network.map;
-                    st.show_public = !st.show_public;
-                })
-                .build(k)
-                .key("map-public-toggle"),
+            row()
+                .px(8.0)
+                .py(4.0)
+                .gap(6.0)
+                .center_y()
+                .radius(6.0)
+                .fill(p.surface)
+                .border(1.0, p.border)
+                .child(ui_icon(UiIcon::Globe, 13.0, p.text_muted))
+                .child(
+                    Switch::new(st.show_public)
+                        .label("Public paths")
+                        .on_toggle(|app: &mut AppState| {
+                            let st = &mut app.network.map;
+                            st.show_public = !st.show_public;
+                        })
+                        .build(k)
+                        .key("map-public-toggle"),
+                ),
         )
         .child(
             row()
@@ -649,10 +650,8 @@ pub fn view(
                 ),
         )
         .child(
-            Button::new("SVG")
-                .variant(ButtonVariant::Outline)
-                .control_size(ControlSize::Small)
-                .on_press(move |app: &mut AppState| {
+            theme::secondary_icon_btn("map-export-svg", UiIcon::Download, "SVG", p).on_press(
+                move |app: &mut AppState| {
                     let b = build_topology(app);
                     let svg = render_svg_document(&b.layout, app.dark, app.network.map.show_public);
                     app.network.map.last_export =
@@ -664,15 +663,12 @@ pub fn view(
                             contents: svg.into_bytes(),
                         },
                     );
-                })
-                .build(k)
-                .key("map-export-svg"),
+                },
+            ),
         )
         .child(
-            Button::new("PNG")
-                .variant(ButtonVariant::Contrast)
-                .control_size(ControlSize::Small)
-                .on_press(move |app: &mut AppState| {
+            theme::secondary_icon_btn("map-export-png", UiIcon::Download, "PNG", p).on_press(
+                move |app: &mut AppState| {
                     let b = build_topology(app);
                     let svg = render_svg_document(&b.layout, app.dark, app.network.map.show_public);
                     match rasterize_svg_to_png(&svg, 1600) {
@@ -698,15 +694,24 @@ pub fn view(
                             );
                         }
                     }
-                })
-                .build(k)
-                .key("map-export-png"),
+                },
+            ),
         )
         .child(
             theme::help_link_btn("map-help", "map", p).on_press(move |app: &mut AppState| {
                 on_intent(app, AppIntent::OpenHelp("map".to_owned()));
             }),
         );
+
+    let toolbar = theme::page_header(
+        UiIcon::Waypoints,
+        "Network Map",
+        None,
+        Some(&subtitle),
+        Some(right_toolbar),
+        p,
+    )
+    .key("map-toolbar");
 
     let node_pos: BTreeMap<&str, (f32, f32, f32, f32)> = layout
         .nodes
@@ -757,24 +762,49 @@ pub fn view(
 
     let world_w = layout.width as f32;
     let world_h = layout.height as f32;
-    let mut world = el().key("map-world").size(world_w, world_h).fill(if dark {
-        Color::srgb_u8(0x16, 0x1a, 0x1d)
+    let canvas_bg = if dark {
+        Color::srgb_u8(0x1e, 0x22, 0x26)
     } else {
-        Color::srgb_u8(0xf4, 0xf6, 0xf8)
-    });
+        Color::srgb_u8(0xf1, 0xf3, 0xf5)
+    };
+    let grid_ink = if dark {
+        Color::srgb_u8(0x2a, 0x2f, 0x35)
+    } else {
+        Color::srgb_u8(0xde, 0xe2, 0xe6)
+    };
+    let mut grid_shape = Shape::new();
+    let step = 24.0f32;
+    let mut gx = 0.0f32;
+    while gx <= world_w {
+        grid_shape = grid_shape.line([gx, 0.0], [gx, world_h], 1.0, LineCap::Butt, grid_ink);
+        gx += step;
+    }
+    let mut gy = 0.0f32;
+    while gy <= world_h {
+        grid_shape = grid_shape.line([0.0, gy], [world_w, gy], 1.0, LineCap::Butt, grid_ink);
+        gy += step;
+    }
+    let mut world = el()
+        .key("map-world")
+        .size(world_w, world_h)
+        .fill(canvas_bg)
+        .child(
+            canvas(grid_shape.view_box(world_w, world_h))
+                .key("map-grid")
+                .absolute(0.0, 0.0)
+                .size(world_w, world_h)
+                .a11y_hidden(),
+        );
 
     for g in &layout.groups {
         let is_vpc = g.kind == GroupKind::Vpc;
         let fill = if is_vpc {
-            k.alpha(
-                Color::srgb_u8(0x01, 0x7c, 0xb6),
-                if dark { 0.08 } else { 0.04 },
-            )
+            p.surface.alpha(if dark { 0.92 } else { 0.96 })
         } else {
             Color::TRANSPARENT
         };
         let border = if is_vpc {
-            k.alpha(Color::srgb_u8(0x01, 0x7c, 0xb6), 0.55)
+            p.brand_blue
         } else {
             k.c.border_strong
         };
@@ -784,21 +814,17 @@ pub fn view(
             .size(g.w as f32, g.h as f32)
             .radius(10.0)
             .fill(fill)
-            .border(1.25, border)
+            .border(1.5, border)
             .child(
                 row()
                     .absolute(14.0, 7.0)
                     .gap(8.0)
                     .center_y()
-                    .child(
-                        text(g.label.clone())
-                            .font(k.ty.small_medium)
-                            .color(k.c.text_strong),
-                    )
+                    .child(text(g.label.clone()).font(theme::font::LABEL).color(p.link))
                     .child(
                         text(g.sub.clone().unwrap_or_default())
                             .font(k.ty.mono)
-                            .color(k.c.text_faint),
+                            .color(p.text_dim),
                     ),
             );
         for c in &g.columns {
@@ -846,19 +872,28 @@ pub fn view(
         let node_id = n.id.clone();
 
         let node_el = match n.kind {
-            NodeKind::Internet => col()
-                .key(n.id.clone())
-                .absolute(n.x as f32, n.y as f32)
-                .size(n.w as f32, n.h as f32)
-                .radius(22.0)
-                .fill(Color::srgb_u8(0x21, 0x25, 0x29))
-                .border(1.0, Color::srgb_u8(0x49, 0x50, 0x57))
-                .center()
-                .child(
-                    text("NET")
-                        .font(k.ty.small_medium)
-                        .color(Color::srgb_u8(0xf1, 0xca, 0x00)),
-                ),
+            NodeKind::Internet => {
+                let mut stack = col().gap(1.0).center();
+                for ch in "INTERNET".chars() {
+                    stack = stack.child(
+                        text(ch.to_string())
+                            .font(theme::font::TINY)
+                            .color(Color::srgb_u8(0xad, 0xb5, 0xbd)),
+                    );
+                }
+                col()
+                    .key(n.id.clone())
+                    .absolute(n.x as f32, n.y as f32)
+                    .size(n.w as f32, n.h as f32)
+                    .radius(22.0)
+                    .fill(Color::srgb_u8(0x14, 0x17, 0x1a))
+                    .border(1.0, Color::srgb_u8(0x49, 0x50, 0x57))
+                    .pt(14.0)
+                    .gap(12.0)
+                    .items_center()
+                    .child(ui_icon(UiIcon::Globe, 18.0, p.brand_gold))
+                    .child(stack)
+            }
             NodeKind::Lb => {
                 let lb = n.lb.as_ref().expect("lb node");
                 row()
@@ -870,14 +905,10 @@ pub fn view(
                     .center_y()
                     .radius(27.0)
                     .clip_rounded(27.0)
-                    .fill(k.c.layer_01)
+                    .fill(p.surface_alt)
                     .border(
                         if is_sel { 2.0 } else { 1.5 },
-                        if is_sel {
-                            Color::srgb_u8(0xf1, 0xca, 0x00)
-                        } else {
-                            lb_color
-                        },
+                        if is_sel { p.brand_gold } else { lb_color },
                     )
                     .opacity(opacity)
                     .cursor(Cursor::Pointer)
@@ -891,12 +922,7 @@ pub fn view(
                             Some(node_id.clone())
                         };
                     })
-                    .child(
-                        el().size(8.0, 8.0)
-                            .radius(4.0)
-                            .fill(Color::srgb_u8(0x10, 0xb9, 0x81))
-                            .shrink_by(0.0),
-                    )
+                    .child(theme::status_dot(p.success, 8.0))
                     .child(
                         col()
                             .grow(1.0)
@@ -904,8 +930,8 @@ pub fn view(
                             .min_w(0.0)
                             .child(
                                 text(lb.name.clone())
-                                    .font(k.ty.small_medium)
-                                    .color(k.c.text_strong)
+                                    .font(theme::font::LABEL)
+                                    .color(p.text)
                                     .truncate(),
                             )
                             .child(
@@ -920,7 +946,7 @@ pub fn view(
                                     }
                                 ))
                                 .font(k.ty.small)
-                                .color(k.c.text_muted)
+                                .color(p.text_muted)
                                 .truncate(),
                             ),
                     )
@@ -941,19 +967,17 @@ pub fn view(
                     srv.private_ip.as_deref(),
                     n.w,
                 );
+                let badge_bg = pcol.alpha(0.16);
                 row()
                     .key(n.id.clone())
                     .absolute(n.x as f32, n.y as f32)
                     .size(n.w as f32, n.h as f32)
                     .radius(7.0)
-                    .fill(k.c.layer_01)
+                    .clip_rounded(7.0)
+                    .fill(p.surface_alt)
                     .border(
                         if is_sel { 2.0 } else { 1.0 },
-                        if is_sel {
-                            Color::srgb_u8(0xf1, 0xca, 0x00)
-                        } else {
-                            k.c.border_base
-                        },
+                        if is_sel { p.brand_blue } else { p.border },
                     )
                     .opacity(opacity)
                     .cursor(Cursor::Pointer)
@@ -967,7 +991,7 @@ pub fn view(
                             Some(node_id.clone())
                         };
                     })
-                    .child(el().w(5.0).h_full().fill(pcol).shrink_by(0.0))
+                    .child(el().w(4.0).h_full().fill(pcol).shrink_by(0.0))
                     .child(
                         col()
                             .grow(1.0)
@@ -979,11 +1003,11 @@ pub fn view(
                                 row()
                                     .gap(6.0)
                                     .center_y()
-                                    .child(el().size(6.0, 6.0).radius(3.0).fill(dot).shrink_by(0.0))
+                                    .child(theme::status_dot(dot, 6.0))
                                     .child(
                                         text(srv.name.clone())
-                                            .font(k.ty.small_medium)
-                                            .color(k.c.text_strong)
+                                            .font(theme::font::LABEL)
+                                            .color(p.text)
                                             .truncate(),
                                     ),
                             )
@@ -993,13 +1017,23 @@ pub fn view(
                                     .gap(10.0)
                                     .center_y()
                                     .child(
-                                        text(footer.exposure).font(k.ty.mono).color(pcol).shrink(),
+                                        el().px(4.0)
+                                            .py(1.0)
+                                            .radius(3.0)
+                                            .fill(badge_bg)
+                                            .shrink()
+                                            .child(
+                                                text(footer.exposure)
+                                                    .font(k.ty.mono)
+                                                    .color(pcol)
+                                                    .single_line(),
+                                            ),
                                     )
                                     .child(spacer())
                                     .child(
                                         text(footer.addresses)
                                             .font(k.ty.mono)
-                                            .color(k.c.text_faint)
+                                            .color(p.text_dim)
                                             .single_line(),
                                     ),
                             ),
@@ -1027,11 +1061,7 @@ pub fn view(
         .grow(1.0)
         .min_h(220.0)
         .radius(k.radius.md)
-        .fill(if dark {
-            Color::srgb_u8(0x16, 0x1a, 0x1d)
-        } else {
-            Color::srgb_u8(0xf4, 0xf6, 0xf8)
-        })
+        .fill(canvas_bg)
         .border(1.0, p.border)
         .clip_rounded(k.radius.md)
         .child(canvas_el);
@@ -1166,28 +1196,51 @@ pub fn view(
         }
     }
 
+    let legend_pill = |dot: Color, label: &'static str| {
+        row()
+            .gap(5.0)
+            .center_y()
+            .shrink()
+            .child(el().size(7.0, 7.0).radius(2.0).fill(dot).shrink())
+            .child(text(label).font(theme::font::SMALL).color(p.text_muted))
+    };
     let footer = row()
         .key("map-footer")
         .w_full()
-        .gap(10.0)
+        .px(12.0)
+        .py(7.0)
+        .gap(14.0)
         .center_y()
         .flex_wrap()
+        .radius(6.0)
+        .fill(p.surface)
+        .border(1.0, p.border)
+        .child(legend_pill(p.success, "reachable ports"))
+        .child(legend_pill(p.danger, "admin port open to the world"))
+        .child(legend_pill(p.warning, "no rules / shadowed"))
         .child(
-            text(format!(
-                "drag to pan · Ctrl + wheel to zoom ({:.0}%) · click a node",
-                st.zoom.scale() * 100.0
-            ))
-            .font(k.ty.small)
-            .color(p.text_muted),
+            row()
+                .gap(5.0)
+                .center_y()
+                .shrink()
+                .child(el().w(14.0).h(2.0).fill(lb_color).shrink())
+                .child(
+                    text("load balancer → backend")
+                        .font(theme::font::SMALL)
+                        .color(p.text_muted),
+                ),
         )
         .child(spacer())
         .child(
-            text(
-                st.last_export
-                    .clone()
-                    .unwrap_or_else(|| "PNG export uses bundled DejaVu fonts (pure-Rust)".into()),
-            )
-            .font(k.ty.mono)
+            text(if let Some(exp) = &st.last_export {
+                exp.clone()
+            } else {
+                format!(
+                    "drag to pan · Ctrl + wheel to zoom ({:.0}%) · click a node",
+                    st.zoom.scale() * 100.0
+                )
+            })
+            .font(theme::font::SMALL)
             .color(p.text_dim),
         );
 
