@@ -6,7 +6,16 @@ publish.workspace = true
 
 [dependencies]
 bldesk-core = { workspace = true }
-rune = { workspace = true }
+rune = { workspace = true, features = ["svg-text"] }
+rune-kit = { workspace = true, features = [
+    "chart",
+    "extra-widgets",
+    "markdown",
+    "sortable",
+    "syntax",
+    "table",
+    "zoom-pan",
+] }
 
 [lints]
 workspace = true

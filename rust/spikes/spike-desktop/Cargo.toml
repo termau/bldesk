@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 bldesk-core = { workspace = true }
 rune = { workspace = true }
+rune-notify = { workspace = true }
 
 [lints]
 workspace = true

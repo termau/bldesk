@@ -7,6 +7,10 @@ publish.workspace = true
 [dependencies]
 bldesk-core = { workspace = true }
 rune = { workspace = true }
+alacritty_terminal = { version = "0.26.0", default-features = false }
+portable-pty = "0.9.0"
+parking_lot = "0.12"
+unicode-width = "0.2"
 
 [lints]
 workspace = true
