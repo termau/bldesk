@@ -1,12 +1,19 @@
 //! Comprehensive unit, headless Rune runtime, and real loopback OpenSSH PTY integration tests
 //! for `spike-terminal`.
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::net::TcpListener;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::{Child, Command};
+#[cfg(unix)]
 use std::sync::Arc;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use alacritty_terminal::grid::Dimensions;
@@ -16,6 +23,7 @@ use alacritty_terminal::term::TermMode;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 use spike_terminal::key_encode::{encode_key, encode_paste, is_search_shortcut};
+#[cfg(unix)]
 use spike_terminal::pty::{PtySession, SessionStatus, active_sessions};
 use spike_terminal::ssh::{SshTarget, normalise_ssh_host, ssh_argv, validate_ssh_target};
 use spike_terminal::term_model::TerminalModel;
@@ -411,6 +419,7 @@ fn emulator_parses_truecolor_256_and_all_attributes_and_cjk() {
 // 4. Real OpenSSH loopback sshd + portable-pty end-to-end integration test
 // ---------------------------------------------------------------------------
 
+#[cfg(unix)]
 struct LoopbackSshd {
     dir: PathBuf,
     port: u16,
@@ -420,6 +429,7 @@ struct LoopbackSshd {
     child: Child,
 }
 
+#[cfg(unix)]
 impl LoopbackSshd {
     fn start() -> Option<Self> {
         if !Path::new("/usr/sbin/sshd").is_file() {
@@ -556,6 +566,7 @@ impl LoopbackSshd {
     }
 }
 
+#[cfg(unix)]
 impl Drop for LoopbackSshd {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -564,6 +575,7 @@ impl Drop for LoopbackSshd {
     }
 }
 
+#[cfg(unix)]
 fn wait_for_output(
     pty: &Arc<PtySession>,
     model: &mut TerminalModel,
@@ -585,6 +597,7 @@ fn wait_for_output(
     model.dump_text()
 }
 
+#[cfg(unix)]
 #[test]
 fn real_loopback_ssh_interactive_resize_sigwinch_and_broadcast() {
     let Some(sshd) = LoopbackSshd::start() else {
