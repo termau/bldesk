@@ -1383,8 +1383,8 @@ impl MockServer {
             .ok()?;
 
         let base_url = format!("http://127.0.0.1:{port}");
-        // Wait for the mock server to accept TCP connections.
-        for _ in 0..100 {
+        // Wait up to 10s for the mock server to accept TCP connections on busy CI runners.
+        for _ in 0..500 {
             if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
                 return Some(Self {
                     child,
