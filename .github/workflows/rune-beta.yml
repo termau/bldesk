@@ -39,7 +39,7 @@ jobs:
             formats: tar-gz,deb
             bin_name: bldesk-app
           - os: macos-latest
-            formats: app-zip,dmg
+            formats: app-zip
             bin_name: bldesk-app
           - os: windows-2022
             formats: win-zip
@@ -85,7 +85,9 @@ jobs:
       - name: Build release binary
         shell: bash
         working-directory: rust
-        run: cargo build --release -p bldesk-app
+        run: |
+          rm -rf target/debug
+          cargo build --release -p bldesk-app
 
       - name: Install rune-cli (pinned rev)
         shell: bash
@@ -162,7 +164,7 @@ jobs:
             gh api "repos/$GH_REPO/releases" \
               -f tag_name="$TAG" \
               -f name="BLDesk Rune Beta (${TAG#rune-beta-})" \
-              -f body="Native Rust/Rune preview build for developer testing (Windows, macOS, Linux). Uses separate app ID \`com.termau.bldesk-rune\` and config directory so it runs side-by-side with Electron BLDesk. Does not include Electron update manifests." \
+              -f body="Native Rust/Rune preview build for developer testing (Windows, macOS, Linux). Uses separate app ID \`au.com.binarylane.bldesk-rune\` and config directory so it runs side-by-side with Electron BLDesk. Does not include Electron update manifests." \
               -F draft=true \
               -F prerelease=true >/dev/null \
               || gh release view "$TAG" >/dev/null

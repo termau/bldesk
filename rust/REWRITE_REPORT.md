@@ -1,7 +1,7 @@
 # BLDesk — Native Rust / Rune Rewrite Report
 
 > **Date:** 2026-12-21
-> **Branch:** `feat/rune-rewrite` (local worktree `/home/adam/code/bldesk-rune`, unpushed; Electron app in `src/` and CI/release workflows untouched)
+> **Branch:** `feat/rune-rewrite` (Electron app in `src/` and production CI/release workflows untouched)
 > **Pinned Rune Revision:** `https://github.com/anomalyco/rune.git` @ `ab3daaa2951b510073152b28dfcab6f9b5f34ff1` (`dev`)
 > **Rust Toolchain:** `1.99.1` (`clippy`, `rustfmt`)
 
@@ -122,12 +122,12 @@ During Phase 5 independent verification (`@spike-verifier`), running live agains
 
 ```bash
 # Terminal 1 — start unmodified fake API on loopback (never use real API/tokens for testing)
-cd /home/adam/code/bldesk-rune
+cd <repo-root>
 HTTP=1 PORT=18080 MOCK_TOKEN=fake-token node scripts/gui-test/mock.mjs
 
 # Terminal 2 — launch native Rust/Rune BLDesk
 source "$HOME/.cargo/env"
-cd /home/adam/code/bldesk-rune/rust
+cd <repo-root>/rust
 cargo run -p bldesk-app -- --api-base http://127.0.0.1:18080 --token fake-token
 ```
 

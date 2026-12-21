@@ -1,15 +1,15 @@
 # Rune Pin & API Reference
 
 Recorded: 2026-12-21  
-Worktree: `/home/adam/code/bldesk-rune` (branch `feat/rune-rewrite`, branched from `011aa80`)
+Branch: `feat/rune-rewrite` (branched from `011aa80`)
 
 ## Pinned Revision & Toolchain
 
 - **Repository:** `https://github.com/anomalyco/rune.git`
 - **Branch / Rev:** `dev` @ `ab3daaa2951b510073152b28dfcab6f9b5f34ff1`
-- **Local read-only reference:** `/home/adam/code/rune` (do not modify)
+- **Reference clone:** `anomalyco/rune` (`dev` @ `ab3daaa2951b510073152b28dfcab6f9b5f34ff1`)
 - **Rust toolchain:** `1.99.1` (`clippy`, `rustfmt`), Edition `2024`, Cargo resolver `3`
-- **Rustup / Cargo location:** `/home/adam/.cargo/bin` (`source "$HOME/.cargo/env"`)
+- **Rustup / Cargo location:** `$HOME/.cargo/bin` (`source "$HOME/.cargo/env"`)
 - **Rune URL consistency rule:** Cargo treats distinct `(git URL, rev)` pairs as separate sources. Every Rune crate dependency in this workspace MUST use `git = "https://github.com/anomalyco/rune.git", rev = "ab3daaa2951b510073152b28dfcab6f9b5f34ff1"` (prefer inheriting from `[workspace.dependencies]`). Do NOT mix `.../rune` and `.../rune.git`.
 
 ## Distinct App Identity (coexists with Electron `bldesk`)

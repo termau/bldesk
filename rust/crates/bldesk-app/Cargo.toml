@@ -18,7 +18,7 @@ workspace = true
 
 [package.metadata.rune.bundle]
 name = "BLDesk Beta"
-id = "com.termau.bldesk-rune"
+id = "au.com.binarylane.bldesk-rune"
 icon = "assets/app-icon.png"
 schemes = ["bldesk-rune"]
 category = "Network"
