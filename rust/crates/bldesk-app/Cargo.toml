@@ -5,8 +5,13 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+alacritty_terminal = { version = "0.26.0", default-features = false }
 bldesk-core = { workspace = true }
-rune = { workspace = true }
+rune = { workspace = true, features = ["svg-text"] }
+rune-kit = { workspace = true, features = ["table", "sortable", "chart", "zoom-pan", "markdown", "syntax", "extra-widgets", "menu"] }
+rune-notify = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [lints]
 workspace = true
