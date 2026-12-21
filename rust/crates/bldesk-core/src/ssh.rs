@@ -960,11 +960,16 @@ mod tests {
     #[test]
     fn existing_key_files_rejects_relative_and_control_chars() {
         assert!(existing_key_files(&["relative-key".into()]).is_err());
-        assert!(existing_key_files(&["/tmp/bad\nkey".into()]).is_err());
-        assert_eq!(
-            existing_key_files(&["/definitely/missing/key".into()]).unwrap(),
-            vec![]
-        );
+        let bad_ctrl = std::env::temp_dir()
+            .join("bad\nkey")
+            .to_string_lossy()
+            .into_owned();
+        assert!(existing_key_files(&[bad_ctrl]).is_err());
+        let missing_abs = std::env::temp_dir()
+            .join("bldesk-definitely-missing-key")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(existing_key_files(&[missing_abs]).unwrap(), vec![]);
     }
 
     #[test]
