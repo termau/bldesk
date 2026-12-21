@@ -5,6 +5,21 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+alacritty_terminal = { version = "0.26.0", default-features = false }
+base64 = "0.22"
+parking_lot = "0.12"
+portable-pty = "0.9.0"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde-yaml-rust2 = "0.5"
+serde_json = "1"
+thiserror = "1"
+# Use rustls-no-provider + ring (via rustls dep above) instead of default _aws-lc-rs,
+# because aws-lc-rs requires cmake/clang which are not required by Rune.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "json"] }
+
+[build-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true
