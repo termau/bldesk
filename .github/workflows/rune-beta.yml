@@ -114,6 +114,9 @@ jobs:
             --format "${{ matrix.formats }}" \
             --out-dir bundle-out \
             --json
+          if [ -f bundle-out/bldesk-app.bundle.json ]; then
+            mv bundle-out/bldesk-app.bundle.json "bundle-out/bldesk-app-${{ matrix.os }}.bundle.json"
+          fi
           ls -la bundle-out
 
       - name: Upload Build Artifacts
