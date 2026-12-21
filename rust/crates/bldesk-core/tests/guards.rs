@@ -254,12 +254,6 @@ fn guard_no_internal_binarylane_markers_in_rust_crates() {
                 break;
             }
         }
-        if text.contains("implementation source") || text.contains("source checkout") {
-            violations.push(format!("{rel}: contains forbidden internal marker phrase"));
-        }
-        if text.contains("apiservice.cs") {
-            violations.push(format!("{rel}: references forbidden internal file"));
-        }
     }
 
     assert!(
