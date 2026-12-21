@@ -160,7 +160,12 @@ pub fn section_header(title: impl Into<String>, subtitle: Option<&str>, p: &Them
             .color(p.text),
     );
     if let Some(sub) = subtitle {
-        c = c.child(text(sub.to_owned()).font(type_::LABEL).color(p.text_muted).wrap());
+        c = c.child(
+            text(sub.to_owned())
+                .font(type_::LABEL)
+                .color(p.text_muted)
+                .wrap(),
+        );
     }
     c
 }
@@ -208,17 +213,12 @@ pub fn empty_state(title: impl Into<String>, detail: impl Into<String>, p: &Them
 }
 
 /// Tinted error/failure banner.
-pub fn error_banner(
-    title: impl Into<String>,
-    detail: Option<&str>,
-    p: &ThemePalette,
-) -> El {
-    let mut body = col().grow(1.0).shrink().gap(2.0).child(
-        text(title.into())
-            .font(type_::LABEL)
-            .color(p.danger)
-            .wrap(),
-    );
+pub fn error_banner(title: impl Into<String>, detail: Option<&str>, p: &ThemePalette) -> El {
+    let mut body = col()
+        .grow(1.0)
+        .shrink()
+        .gap(2.0)
+        .child(text(title.into()).font(type_::LABEL).color(p.danger).wrap());
     if let Some(d) = detail
         && !d.trim().is_empty()
     {

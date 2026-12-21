@@ -150,7 +150,11 @@ pub fn set_schedule_edit(
     let mut next = edits.clone();
     match field {
         ScheduleField::Hour => {
-            next.hour = if value == live.hour { None } else { Some(value) };
+            next.hour = if value == live.hour {
+                None
+            } else {
+                Some(value)
+            };
         }
         ScheduleField::DayOfWeek => {
             next.day_of_week = if value == live.day_of_week {
@@ -199,9 +203,7 @@ pub fn changed_fields(
 /// Build the `change_backup_schedule` body with only the changed fields set.
 pub fn schedule_body_fields(next: BackupSchedule, changed: &[ScheduleField]) -> ScheduleBody {
     ScheduleBody {
-        backup_hour_of_day: changed
-            .contains(&ScheduleField::Hour)
-            .then_some(next.hour),
+        backup_hour_of_day: changed.contains(&ScheduleField::Hour).then_some(next.hour),
         backup_day_of_week: changed
             .contains(&ScheduleField::DayOfWeek)
             .then_some(next.day_of_week),

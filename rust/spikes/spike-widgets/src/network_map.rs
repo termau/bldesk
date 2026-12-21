@@ -229,8 +229,10 @@ pub fn build_layout(
             ),
         };
 
-        let abs_cols: Vec<(String, f32)> =
-            columns.iter().map(|(r, col_x, _)| (r.clone(), x + col_x)).collect();
+        let abs_cols: Vec<(String, f32)> = columns
+            .iter()
+            .map(|(r, col_x, _)| (r.clone(), x + col_x))
+            .collect();
         groups.push(LayoutGroup {
             id: gid,
             is_vpc,
@@ -355,7 +357,10 @@ pub fn build_layout(
                 });
             }
         }
-        node_pos.insert(lb_node.id.clone(), (lb_node.x, lb_node.y, lb_node.w, lb_node.h));
+        node_pos.insert(
+            lb_node.id.clone(),
+            (lb_node.x, lb_node.y, lb_node.w, lb_node.h),
+        );
     }
     nodes.extend(lb_nodes);
 
@@ -421,7 +426,11 @@ impl NetworkMapState {
         Ok(n)
     }
 
-    pub fn export_png_to(&mut self, path: &std::path::Path, dark: bool) -> Result<(u32, u32, usize), String> {
+    pub fn export_png_to(
+        &mut self,
+        path: &std::path::Path,
+        dark: bool,
+    ) -> Result<(u32, u32, usize), String> {
         let svg = render_svg_document(&self.layout, dark, self.show_public);
         let (w, h, png) = rasterize_svg_to_png(&svg, 1600)?;
         std::fs::write(path, &png).map_err(|e| format!("PNG write failed: {e}"))?;
@@ -478,13 +487,27 @@ pub fn render_svg_document(layout: &TopologyLayout, dark: bool, show_public: boo
     let (bg, card_fill, card_stroke, fg, muted, vpc_fill, vpc_stroke, edge_brand, grid_col) =
         if dark {
             (
-                "#1c2024", "#2b3035", "#3d4349", "#f8f9fa", "#9aa4b2", "#017cb618", "#017cb699",
-                "#2997d8", "#ffffff0d",
+                "#1c2024",
+                "#2b3035",
+                "#3d4349",
+                "#f8f9fa",
+                "#9aa4b2",
+                "#017cb618",
+                "#017cb699",
+                "#2997d8",
+                "#ffffff0d",
             )
         } else {
             (
-                "#f8f9fa", "#ffffff", "#ced4da", "#212529", "#6c757d", "#017cb60c", "#017cb666",
-                "#017cb6", "#21252910",
+                "#f8f9fa",
+                "#ffffff",
+                "#ced4da",
+                "#212529",
+                "#6c757d",
+                "#017cb60c",
+                "#017cb666",
+                "#017cb6",
+                "#21252910",
             )
         };
 
@@ -697,8 +720,8 @@ pub fn rasterize_svg_to_png(svg: &str, max_side: u32) -> Result<(u32, u32, Vec<u
     if loaded_any {
         opts = opts.fallback_family("DejaVu Sans");
     }
-    let (w, h, rgba) =
-        svg_rgba_with_options(svg.as_bytes(), &opts).map_err(|e| format!("SVG raster failed: {e}"))?;
+    let (w, h, rgba) = svg_rgba_with_options(svg.as_bytes(), &opts)
+        .map_err(|e| format!("SVG raster failed: {e}"))?;
     let png = encode_png_rgba8(w, h, &rgba).map_err(|e| format!("PNG encode failed: {e}"))?;
     Ok((w, h, png))
 }
@@ -728,9 +751,13 @@ fn cubic_polyline(
     let tip = [x2, y2];
     let back_top = [x2 - 7.0, y2 - 3.5];
     let back_bot = [x2 - 7.0, y2 + 3.5];
-    shape
-        .line(back_top, tip, width, LineCap::Round, ink)
-        .line(back_bot, tip, width, LineCap::Round, ink)
+    shape.line(back_top, tip, width, LineCap::Round, ink).line(
+        back_bot,
+        tip,
+        width,
+        LineCap::Round,
+        ink,
+    )
 }
 
 pub fn view<S: 'static>(
@@ -946,7 +973,11 @@ pub fn view<S: 'static>(
                     .absolute(14.0, 7.0)
                     .gap(8.0)
                     .center_y()
-                    .child(text(g.label.clone()).font(k.ty.small_medium).color(c.text_strong))
+                    .child(
+                        text(g.label.clone())
+                            .font(k.ty.small_medium)
+                            .color(c.text_strong),
+                    )
                     .child(text(g.sub.clone()).font(k.ty.mono).color(c.text_faint)),
             );
         for (region, cx) in &g.columns {
@@ -990,8 +1021,9 @@ pub fn view<S: 'static>(
                 }
                 NodeKind::Internet => true,
             };
-        let dim = (sel.is_some() && !related.contains(&n.id) && !matches!(n.kind, NodeKind::Internet))
-            || !matches;
+        let dim =
+            (sel.is_some() && !related.contains(&n.id) && !matches!(n.kind, NodeKind::Internet))
+                || !matches;
         let opacity = if dim { 0.28 } else { 1.0 };
         let node_id = n.id.clone();
 
@@ -1047,7 +1079,12 @@ pub fn view<S: 'static>(
                 .child(
                     col()
                         .min_w(0.0)
-                        .child(text(lb.name).font(k.ty.small_medium).color(c.text_strong).truncate())
+                        .child(
+                            text(lb.name)
+                                .font(k.ty.small_medium)
+                                .color(c.text_strong)
+                                .truncate(),
+                        )
                         .child(
                             text(format!("{} · {} backends", lb.ip, lb.server_ids.len()))
                                 .font(k.ty.mono)
@@ -1183,7 +1220,12 @@ pub fn view<S: 'static>(
                         row()
                             .w_full()
                             .center_y()
-                            .child(text(srv.name.clone()).font(k.ty.body_medium).color(c.text_strong).truncate())
+                            .child(
+                                text(srv.name.clone())
+                                    .font(k.ty.body_medium)
+                                    .color(c.text_strong)
+                                    .truncate(),
+                            )
                             .child(spacer())
                             .child(
                                 Button::new("×")
@@ -1208,7 +1250,11 @@ pub fn view<S: 'static>(
                     .child(detail_row(k, "Exposure", srv.exposure.clone()));
                 if !srv.flags.is_empty() {
                     for fl in &srv.flags {
-                        p = p.child(Badge::new(fl.clone()).variant(BadgeVariant::Warning).build(k));
+                        p = p.child(
+                            Badge::new(fl.clone())
+                                .variant(BadgeVariant::Warning)
+                                .build(k),
+                        );
                     }
                 }
                 p
@@ -1226,7 +1272,12 @@ pub fn view<S: 'static>(
                     row()
                         .w_full()
                         .center_y()
-                        .child(text(lb.name).font(k.ty.body_medium).color(c.text_strong).truncate())
+                        .child(
+                            text(lb.name)
+                                .font(k.ty.body_medium)
+                                .color(c.text_strong)
+                                .truncate(),
+                        )
                         .child(spacer())
                         .child(
                             Button::new("×")
@@ -1287,7 +1338,11 @@ fn detail_row(k: &Kit, label: &str, value: String) -> El {
         .w_full()
         .gap(8.0)
         .center_y()
-        .child(text(label.to_owned()).font(k.ty.small).color(k.c.text_muted))
+        .child(
+            text(label.to_owned())
+                .font(k.ty.small)
+                .color(k.c.text_muted),
+        )
         .child(spacer())
         .child(text(value).font(k.ty.mono).color(k.c.text_strong))
 }

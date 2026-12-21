@@ -243,9 +243,7 @@ pub fn parse_deep_link(raw: &str) -> Option<DeepLink> {
         None | Some("home") => Some(DeepLink::Home { account }),
         Some("server") | Some("servers") => {
             let server_id = is_server_id(a?)?;
-            let sub_tab = b
-                .filter(|s| SERVER_SUB_TABS.contains(s))
-                .map(str::to_owned);
+            let sub_tab = b.filter(|s| SERVER_SUB_TABS.contains(s)).map(str::to_owned);
             Some(DeepLink::Server {
                 server_id,
                 sub_tab,
@@ -291,7 +289,9 @@ pub fn format_deep_link(link: &DeepLink) -> String {
             account,
         } => {
             let path = match sub_tab.as_deref() {
-                Some(sub) if sub != "overview" => format!("{URL_SCHEME}://server/{server_id}/{sub}"),
+                Some(sub) if sub != "overview" => {
+                    format!("{URL_SCHEME}://server/{server_id}/{sub}")
+                }
                 _ => format!("{URL_SCHEME}://server/{server_id}"),
             };
             with_account(path, account)

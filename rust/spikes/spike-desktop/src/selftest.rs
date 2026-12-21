@@ -19,9 +19,7 @@ use crate::notifications::{
     NotificationKind, SPIKE_APP_ID, TraySettings, register_identity, send_filtered,
 };
 use crate::tray_menu::{FleetSummary, build_tray_spec, make_tray_icon};
-use crate::vault::{
-    StorageMode, TEST_ACCOUNT, VAULT_SERVICE, decide_storage_mode, run_round_trip,
-};
+use crate::vault::{StorageMode, TEST_ACCOUNT, VAULT_SERVICE, decide_storage_mode, run_round_trip};
 
 pub fn run_tray_selftest(hold_ms: u64) -> i32 {
     let events: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
@@ -156,7 +154,10 @@ pub fn run_keyring_selftest() -> i32 {
         .name("spike-keyring-test".into())
         .spawn(|| {
             let store = Credentials::system();
-            let thread_name = std::thread::current().name().unwrap_or("unnamed").to_owned();
+            let thread_name = std::thread::current()
+                .name()
+                .unwrap_or("unnamed")
+                .to_owned();
             let report = run_round_trip(
                 &store,
                 VAULT_SERVICE,

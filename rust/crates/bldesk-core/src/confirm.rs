@@ -215,7 +215,8 @@ impl ConfirmGate {
         typed_input: Option<&str>,
         history: &mut HistoryStore,
     ) -> Result<(ConfirmedMutationToken, Option<ChangeId>), ConfirmError> {
-        let (token, change_id, _) = Self::approve_with_reason(req, typed_input, None, None, history)?;
+        let (token, change_id, _) =
+            Self::approve_with_reason(req, typed_input, None, None, history)?;
         Ok((token, change_id))
     }
 
@@ -276,10 +277,7 @@ impl ConfirmGate {
                 .filter(|p| !p.trim().is_empty())
                 .ok_or(ConfirmError::MissingProfileId)?;
             let target = req.target.clone().unwrap_or_else(|| {
-                let name = req
-                    .target_name
-                    .clone()
-                    .unwrap_or_else(|| req.title.clone());
+                let name = req.target_name.clone().unwrap_or_else(|| req.title.clone());
                 ChangeTarget::new(ChangeTargetKind::Account, None, name)
             });
             let mut summary_parts = Vec::new();
@@ -478,7 +476,12 @@ mod tests {
         assert_eq!(reason.as_deref(), Some("Consolidating clusters"));
         let entry = history.list("p1", 10).into_iter().next().unwrap();
         assert_eq!(entry.id, cid.unwrap());
-        assert!(entry.summary.unwrap().contains("Reason: Consolidating clusters"));
+        assert!(
+            entry
+                .summary
+                .unwrap()
+                .contains("Reason: Consolidating clusters")
+        );
     }
 
     #[test]
@@ -500,7 +503,15 @@ mod tests {
 
         let targets = vec!["web-1".to_owned(), "web-2".to_owned()];
         assert!(matches!(
-            ConfirmGate::approve_palette_plan("Reboot", &[], "", Severity::Destructive, None, "p1", &mut history),
+            ConfirmGate::approve_palette_plan(
+                "Reboot",
+                &[],
+                "",
+                Severity::Destructive,
+                None,
+                "p1",
+                &mut history
+            ),
             Err(ConfirmError::EmptyTargets)
         ));
         let (_ptok, pid) = ConfirmGate::approve_palette_plan(
@@ -513,7 +524,11 @@ mod tests {
             &mut history,
         )
         .unwrap();
-        let entry = history.list("p1", 10).into_iter().find(|e| e.id == pid).unwrap();
+        let entry = history
+            .list("p1", 10)
+            .into_iter()
+            .find(|e| e.id == pid)
+            .unwrap();
         assert_eq!(entry.source, ChangeSource::Palette);
         assert!(entry.summary.unwrap().contains("web-1, web-2"));
     }

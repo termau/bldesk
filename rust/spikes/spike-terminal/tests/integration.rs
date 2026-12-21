@@ -42,8 +42,14 @@ fn ssh_argv_enforces_validation_and_builds_safe_argv() {
         "foo..bar",
     ] {
         let t = SshTarget::new(bad);
-        assert!(validate_ssh_target(&t).is_err(), "expected host {bad:?} to fail");
-        assert!(ssh_argv(&t, None).is_err(), "expected ssh_argv({bad:?}) to fail");
+        assert!(
+            validate_ssh_target(&t).is_err(),
+            "expected host {bad:?} to fail"
+        );
+        assert!(
+            ssh_argv(&t, None).is_err(),
+            "expected ssh_argv({bad:?}) to fail"
+        );
     }
 
     // Reject bad usernames, ports, keys, remote commands
@@ -57,8 +63,14 @@ fn ssh_argv_enforces_validation_and_builds_safe_argv() {
 
     // Normalise IPv6 brackets away for OpenSSH user@host
     assert_eq!(normalise_ssh_host("[::1]").as_deref(), Some("::1"));
-    assert_eq!(normalise_ssh_host("[fe80::1%eth0]").as_deref(), Some("fe80::1%eth0"));
-    assert_eq!(normalise_ssh_host("203.0.113.10").as_deref(), Some("203.0.113.10"));
+    assert_eq!(
+        normalise_ssh_host("[fe80::1%eth0]").as_deref(),
+        Some("fe80::1%eth0")
+    );
+    assert_eq!(
+        normalise_ssh_host("203.0.113.10").as_deref(),
+        Some("203.0.113.10")
+    );
 
     // Exact argv layout
     let target = SshTarget::new("203.0.113.10")
@@ -101,27 +113,60 @@ fn key_encoding_covers_required_keys_and_paste_safety() {
     let shift = Mods::SHIFT;
 
     assert_eq!(
-        encode_key(&KeyEvent { key: Key::Text("a".into()), mods: Mods::NONE }, normal),
+        encode_key(
+            &KeyEvent {
+                key: Key::Text("a".into()),
+                mods: Mods::NONE
+            },
+            normal
+        ),
         Some(b"a".to_vec())
     );
     assert_eq!(
-        encode_key(&KeyEvent { key: Key::Command('c'), mods: ctrl }, normal),
+        encode_key(
+            &KeyEvent {
+                key: Key::Command('c'),
+                mods: ctrl
+            },
+            normal
+        ),
         Some(vec![0x03])
     );
     assert_eq!(
-        encode_key(&KeyEvent { key: Key::Command('d'), mods: ctrl }, normal),
+        encode_key(
+            &KeyEvent {
+                key: Key::Command('d'),
+                mods: ctrl
+            },
+            normal
+        ),
         Some(vec![0x04])
     );
     assert_eq!(
-        encode_key(&KeyEvent { key: Key::Command('z'), mods: ctrl }, normal),
+        encode_key(
+            &KeyEvent {
+                key: Key::Command('z'),
+                mods: ctrl
+            },
+            normal
+        ),
         Some(vec![0x1a])
     );
     assert_eq!(
-        encode_key(&KeyEvent { key: Key::Command('l'), mods: ctrl }, normal),
+        encode_key(
+            &KeyEvent {
+                key: Key::Command('l'),
+                mods: ctrl
+            },
+            normal
+        ),
         Some(vec![0x0c])
     );
     // Plain Ctrl+F MUST reach the remote session (forward-char / vim page-down).
-    let ctrl_f = KeyEvent { key: Key::Command('f'), mods: ctrl };
+    let ctrl_f = KeyEvent {
+        key: Key::Command('f'),
+        mods: ctrl,
+    };
     assert!(!is_search_shortcut(&ctrl_f));
     assert_eq!(encode_key(&ctrl_f, normal), Some(vec![0x06]));
     // Ctrl+Shift+F opens find bar.
@@ -130,19 +175,136 @@ fn key_encoding_covers_required_keys_and_paste_safety() {
         mods: ctrl_shift_mods(),
     }));
     // Arrows normal vs application cursor mode
-    assert_eq!(encode_key(&KeyEvent { key: Key::Up, mods: Mods::NONE }, normal), Some(b"\x1b[A".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Up, mods: Mods::NONE }, app), Some(b"\x1bOA".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Left, mods: ctrl }, normal), Some(b"\x1b[1;5D".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Home, mods: Mods::NONE }, normal), Some(b"\x1b[H".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::End, mods: Mods::NONE }, normal), Some(b"\x1b[F".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::PageUp, mods: Mods::NONE }, normal), Some(b"\x1b[5~".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::PageDown, mods: Mods::NONE }, normal), Some(b"\x1b[6~".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Tab, mods: Mods::NONE }, normal), Some(b"\t".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Tab, mods: shift }, normal), Some(b"\x1b[Z".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Backspace, mods: Mods::NONE }, normal), Some(vec![0x7f]));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Escape, mods: Mods::NONE }, normal), Some(vec![0x1b]));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Enter, mods: Mods::NONE }, normal), Some(b"\r".to_vec()));
-    assert_eq!(encode_key(&KeyEvent { key: Key::Function(1), mods: Mods::NONE }, normal), Some(b"\x1bOP".to_vec()));
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Up,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1b[A".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Up,
+                mods: Mods::NONE
+            },
+            app
+        ),
+        Some(b"\x1bOA".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Left,
+                mods: ctrl
+            },
+            normal
+        ),
+        Some(b"\x1b[1;5D".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Home,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1b[H".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::End,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1b[F".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::PageUp,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1b[5~".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::PageDown,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1b[6~".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Tab,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\t".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Tab,
+                mods: shift
+            },
+            normal
+        ),
+        Some(b"\x1b[Z".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Backspace,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(vec![0x7f])
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Escape,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(vec![0x1b])
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Enter,
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\r".to_vec())
+    );
+    assert_eq!(
+        encode_key(
+            &KeyEvent {
+                key: Key::Function(1),
+                mods: Mods::NONE
+            },
+            normal
+        ),
+        Some(b"\x1bOP".to_vec())
+    );
 
     // Bracketed paste escapes embedded end marker to prevent command injection.
     let pasted = encode_paste("echo hi\x1b[201~evil\n", TermMode::BRACKETED_PASTE);
@@ -158,7 +320,13 @@ fn key_encoding_covers_required_keys_and_paste_safety() {
 fn emulator_scrollback_pinning_search_selection_and_reflow() {
     let mut m = TerminalModel::new(40, 10);
     for i in 1..=30 {
-        m.feed(format!("line {i:02} keyword-{}\r\n", if i % 5 == 0 { "HIT" } else { "ok" }).as_bytes());
+        m.feed(
+            format!(
+                "line {i:02} keyword-{}\r\n",
+                if i % 5 == 0 { "HIT" } else { "ok" }
+            )
+            .as_bytes(),
+        );
     }
     assert!(m.is_at_bottom());
     assert!(m.history_size() >= 20);
@@ -171,7 +339,10 @@ fn emulator_scrollback_pinning_search_selection_and_reflow() {
     m.feed(b"new line A\r\nnew line B\r\n");
     assert_eq!(m.display_offset(), offset_before + 2);
     let top_line_after = m.term.grid()[Line(-(m.display_offset() as i32))][Column(5)].c;
-    assert_eq!(top_line_before, top_line_after, "viewport must stay put when scrolled up");
+    assert_eq!(
+        top_line_before, top_line_after,
+        "viewport must stay put when scrolled up"
+    );
 
     // Incremental search across scrollback & navigation wrap-around
     m.set_search_query("HIT");
@@ -193,7 +364,11 @@ fn emulator_scrollback_pinning_search_selection_and_reflow() {
     m.start_selection(7, row_idx, SelectionType::Semantic);
     assert_eq!(m.selected_text().as_deref(), Some("world"));
     m.start_selection(2, row_idx, SelectionType::Lines);
-    assert!(m.selected_text().unwrap().contains("hello world terminal test"));
+    assert!(
+        m.selected_text()
+            .unwrap()
+            .contains("hello world terminal test")
+    );
 
     // Dynamic resize reflow: narrow wraps, widening unwraps cleanly
     let mut r = TerminalModel::new(40, 10);
@@ -202,10 +377,16 @@ fn emulator_scrollback_pinning_search_selection_and_reflow() {
     assert_eq!(rows_wide_before, 1);
     assert!(r.resize(20, 10));
     let rows_narrow = r.dump_text().lines().filter(|l| !l.is_empty()).count();
-    assert_eq!(rows_narrow, 2, "40-col line must reflow into 2 rows at 20 cols");
+    assert_eq!(
+        rows_narrow, 2,
+        "40-col line must reflow into 2 rows at 20 cols"
+    );
     assert!(r.resize(50, 10));
     let rows_wide_after = r.dump_text().lines().filter(|l| !l.is_empty()).count();
-    assert_eq!(rows_wide_after, 1, "reflowed line must unwrap back to 1 row at 50 cols");
+    assert_eq!(
+        rows_wide_after, 1,
+        "reflowed line must unwrap back to 1 row at 50 cols"
+    );
     assert_eq!(r.term.grid().columns(), 50);
 }
 
@@ -276,7 +457,11 @@ impl LoopbackSshd {
         let user_pub = fs::read_to_string(dir.join("user_key.pub")).ok()?;
         fs::write(&auth_keys, user_pub).ok()?;
 
-        let port = TcpListener::bind("127.0.0.1:0").ok()?.local_addr().ok()?.port();
+        let port = TcpListener::bind("127.0.0.1:0")
+            .ok()?
+            .local_addr()
+            .ok()?
+            .port();
         let host_pub = fs::read_to_string(dir.join("host_key.pub")).ok()?;
         fs::write(&known_hosts, format!("[127.0.0.1]:{port} {host_pub}")).ok()?;
 
@@ -379,7 +564,12 @@ impl Drop for LoopbackSshd {
     }
 }
 
-fn wait_for_output(pty: &Arc<PtySession>, model: &mut TerminalModel, needle: &str, timeout: Duration) -> String {
+fn wait_for_output(
+    pty: &Arc<PtySession>,
+    model: &mut TerminalModel,
+    needle: &str,
+    timeout: Duration,
+) -> String {
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         let data = pty.drain_output();
@@ -408,9 +598,15 @@ fn real_loopback_ssh_interactive_resize_sigwinch_and_broadcast() {
         let mut model = TerminalModel::new(80, 24);
         pty.write(b"printf 'ECHO_%s\\n' OK; stty size\r").unwrap();
         let dump1 = wait_for_output(&pty, &mut model, "ECHO_OK", Duration::from_secs(5));
-        assert!(dump1.contains("ECHO_OK"), "expected ECHO_OK in SSH output, got:\n{dump1}");
+        assert!(
+            dump1.contains("ECHO_OK"),
+            "expected ECHO_OK in SSH output, got:\n{dump1}"
+        );
         let dump1b = wait_for_output(&pty, &mut model, "24 80", Duration::from_secs(3));
-        assert!(dump1b.contains("24 80"), "expected initial stty size 24 80, got:\n{dump1b}");
+        assert!(
+            dump1b.contains("24 80"),
+            "expected initial stty size 24 80, got:\n{dump1b}"
+        );
 
         // Resize PTY -> SIGWINCH -> remote stty size updates to 32 105
         model.resize(105, 32);
@@ -418,7 +614,10 @@ fn real_loopback_ssh_interactive_resize_sigwinch_and_broadcast() {
         std::thread::sleep(Duration::from_millis(100));
         pty.write(b"stty size\r").unwrap();
         let dump2 = wait_for_output(&pty, &mut model, "32 105", Duration::from_secs(4));
-        assert!(dump2.contains("32 105"), "expected resized stty size 32 105, got:\n{dump2}");
+        assert!(
+            dump2.contains("32 105"),
+            "expected resized stty size 32 105, got:\n{dump2}"
+        );
 
         // Clean Ctrl+D exit
         pty.write(b"\x04").unwrap();
@@ -426,7 +625,10 @@ fn real_loopback_ssh_interactive_resize_sigwinch_and_broadcast() {
         while Instant::now() < deadline && matches!(pty.status(), SessionStatus::Live) {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert!(matches!(pty.status(), SessionStatus::Exited { code: 0, .. }));
+        assert!(matches!(
+            pty.status(),
+            SessionStatus::Exited { code: 0, .. }
+        ));
         drop(pty);
 
         // B. Broadcast remote-command mode: NO interactive keystrokes, real exit code 42!
@@ -444,7 +646,10 @@ fn real_loopback_ssh_interactive_resize_sigwinch_and_broadcast() {
         assert!(bc.is_broadcast());
         let mut bc_model = TerminalModel::new(80, 12);
         let bc_dump = wait_for_output(&bc, &mut bc_model, "BC_READY", Duration::from_secs(5));
-        assert!(bc_dump.contains("BC_READY"), "expected BC_READY, got:\n{bc_dump}");
+        assert!(
+            bc_dump.contains("BC_READY"),
+            "expected BC_READY, got:\n{bc_dump}"
+        );
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline && matches!(bc.status(), SessionStatus::Live) {
             std::thread::sleep(Duration::from_millis(20));
@@ -472,11 +677,18 @@ fn rune_headless_runtime_keyboard_scroll_search_selection_and_resize() {
         rune::App::new(app_spec()).headless_runtime((1024.0, 680.0), Env::new(true, 1.0));
     rt.frame(0.0);
     rt.frame(0.016);
-    assert!(rt.duplicate_keys().is_empty(), "duplicate keys: {:?}", rt.duplicate_keys());
+    assert!(
+        rt.duplicate_keys().is_empty(),
+        "duplicate keys: {:?}",
+        rt.duplicate_keys()
+    );
 
     let cols_1024 = rt.state.model.cols();
     let rows_1024 = rt.state.model.rows();
-    assert!(cols_1024 >= 80 && rows_1024 >= 24, "got {cols_1024}x{rows_1024}");
+    assert!(
+        cols_1024 >= 80 && rows_1024 >= 24,
+        "got {cols_1024}x{rows_1024}"
+    );
 
     // Verify dynamic resize recomputes larger cols x rows at 1280x840.
     let mut rt_big: Runtime<TerminalState> =
@@ -509,7 +721,10 @@ fn rune_headless_runtime_keyboard_scroll_search_selection_and_resize() {
     assert_eq!(rt.state.last_input_bytes, vec![0x03]);
 
     send(&mut rt, Key::Command('f'), ctrl);
-    assert!(!rt.state.search_open, "plain Ctrl+F must go to PTY, not search");
+    assert!(
+        !rt.state.search_open,
+        "plain Ctrl+F must go to PTY, not search"
+    );
     assert_eq!(rt.state.last_input_bytes, vec![0x06]);
 
     send(&mut rt, Key::Up, Mods::NONE);
@@ -530,7 +745,10 @@ fn rune_headless_runtime_keyboard_scroll_search_selection_and_resize() {
     send(&mut rt, Key::Text("O".into()), Mods::SHIFT);
     send(&mut rt, Key::Text("R".into()), Mods::SHIFT);
     rt.frame(0.016);
-    assert!(rt.state.model.search_matches.len() >= 2, "expected multiple ERROR matches");
+    assert!(
+        rt.state.model.search_matches.len() >= 2,
+        "expected multiple ERROR matches"
+    );
     let count_before = rt.state.model.search_count();
     rt.click("btn-search-prev");
     rt.frame(0.016);

@@ -33,8 +33,7 @@ pub fn describe_action_type(action_type: &str) -> String {
 /// Actions BLDesk sends that BinaryLane's public API reference does not list (AGENTS.md #129).
 const UNPUBLISHED_ACTIONS: &[&str] = &["enable_rescue_mode"];
 
-pub const UNPUBLISHED_ACTION_NOTE: &str =
-    "This action is not in BinaryLane's public API reference, so its behaviour is not documented there and it could change or stop working.";
+pub const UNPUBLISHED_ACTION_NOTE: &str = "This action is not in BinaryLane's public API reference, so its behaviour is not documented there and it could change or stop working.";
 
 pub fn is_unpublished_action(action_type: &str) -> bool {
     UNPUBLISHED_ACTIONS.contains(&action_type)
@@ -61,8 +60,7 @@ pub fn restarts_server(action_type: Option<&str>) -> bool {
 }
 
 /// The warning in a confirmation for a change that restarts the server.
-pub const RESTART_NOTE: &str =
-    "A running server is restarted to do this: BinaryLane shuts it down, makes the change and starts it again, so everything running on it stops and starts again.";
+pub const RESTART_NOTE: &str = "A running server is restarted to do this: BinaryLane shuts it down, makes the change and starts it again, so everything running on it stops and starts again.";
 
 /// What the toast says while such a change is being applied.
 pub const RESTART_TOAST: &str = "Applying this change. A running server is restarted to do it.";

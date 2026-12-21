@@ -71,7 +71,10 @@ pub fn split_software(offered: &[SoftwareLike]) -> SplitSoftware {
     let mut addons: Vec<SoftwareLike> = Vec::new();
     for s in offered {
         if let Some(group) = s.group.as_deref().filter(|g| !g.is_empty()) {
-            group_map.entry(group.to_string()).or_default().push(s.clone());
+            group_map
+                .entry(group.to_string())
+                .or_default()
+                .push(s.clone());
         } else {
             addons.push(s.clone());
         }
@@ -240,11 +243,7 @@ pub fn count_choices(s: &SoftwareLike) -> Vec<i64> {
         out.push(n);
         n += step;
     }
-    if out.is_empty() {
-        vec![1]
-    } else {
-        out
-    }
+    if out.is_empty() { vec![1] } else { out }
 }
 
 /// Licences offered by the OS plus compatible non-incompatible licences already held by the server.

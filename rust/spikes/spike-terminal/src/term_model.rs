@@ -465,7 +465,11 @@ impl TerminalModel {
         let cols = grid.columns();
         let rows = grid.screen_lines();
         let offset = grid.display_offset() as i32;
-        let sel_range = self.term.selection.as_ref().and_then(|s| s.to_range(&self.term));
+        let sel_range = self
+            .term
+            .selection
+            .as_ref()
+            .and_then(|s| s.to_range(&self.term));
         let bg_default = Color::srgb_u8(
             ((BG_HEX >> 16) & 0xff) as u8,
             ((BG_HEX >> 8) & 0xff) as u8,
@@ -775,14 +779,8 @@ fn build_single_row(
 
         // Vector box-drawing / block elements for seam-free rendering.
         if vector_box_drawing && box_draw::is_box_or_block(ch) {
-            let (next_shape, drew) = box_draw::draw_cell_symbol(
-                shape,
-                ch,
-                cell_x,
-                metrics.cell_w,
-                metrics.cell_h,
-                fg,
-            );
+            let (next_shape, drew) =
+                box_draw::draw_cell_symbol(shape, ch, cell_x, metrics.cell_w, metrics.cell_h, fg);
             shape = next_shape;
             if drew {
                 shape_used = true;
@@ -921,7 +919,11 @@ fn flush_span(spans: &mut Vec<Span>, cur: &mut Option<(usize, usize, SpanKey)>) 
     }
 }
 
-fn build_decoration(range: std::ops::Range<usize>, flags: Flags, color: Color) -> Option<TextDecoration> {
+fn build_decoration(
+    range: std::ops::Range<usize>,
+    flags: Flags,
+    color: Color,
+) -> Option<TextDecoration> {
     if flags.contains(Flags::DOUBLE_UNDERLINE) {
         Some(TextDecoration::underline(range).double().color(color))
     } else if flags.contains(Flags::UNDERCURL) {

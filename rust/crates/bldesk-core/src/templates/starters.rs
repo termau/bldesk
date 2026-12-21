@@ -91,7 +91,14 @@ fn admin_vars() -> Vec<TemplateVariable> {
     ]
 }
 
-fn opts(ipv4: u32, daily: u32, weekly: u32, monthly: u32, offsite: bool, memory: Option<u64>) -> TemplateSizeOptions {
+fn opts(
+    ipv4: u32,
+    daily: u32,
+    weekly: u32,
+    monthly: u32,
+    offsite: bool,
+    memory: Option<u64>,
+) -> TemplateSizeOptions {
     TemplateSizeOptions {
         memory,
         disk: None,

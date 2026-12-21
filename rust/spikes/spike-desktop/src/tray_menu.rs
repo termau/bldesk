@@ -176,7 +176,11 @@ pub fn build_tray_menu(summary: &FleetSummary, settings: &TraySettings) -> Vec<T
         });
     }
     if summary.failed_invoices > 0 {
-        let s = if summary.failed_invoices == 1 { "" } else { "s" };
+        let s = if summary.failed_invoices == 1 {
+            ""
+        } else {
+            "s"
+        };
         items.push(TrayItem::Action {
             id: "open-billing".into(),
             label: format!("⚠ {} invoice payment{s} failed…", summary.failed_invoices),
@@ -326,7 +330,9 @@ mod tests {
         let batch_items = servers
             .iter()
             .find_map(|i| match i {
-                TrayItem::Submenu { label, items, .. } if label.contains("batch-dev") => Some(items),
+                TrayItem::Submenu { label, items, .. } if label.contains("batch-dev") => {
+                    Some(items)
+                }
                 _ => None,
             })
             .unwrap();

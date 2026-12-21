@@ -57,7 +57,10 @@ fn is_windows(distribution: Option<&str>) -> bool {
 }
 
 /// The features to show for a server, given what the platform offers for it.
-pub fn visible_features(available: &[String], distribution: Option<&str>) -> Vec<&'static FeatureDescriptor> {
+pub fn visible_features(
+    available: &[String],
+    distribution: Option<&str>,
+) -> Vec<&'static FeatureDescriptor> {
     let offered: BTreeSet<&str> = available.iter().map(String::as_str).collect();
     let win = is_windows(distribution);
     customer_features()
@@ -75,10 +78,11 @@ pub fn merge_hidden_features(
     let shown_slugs: BTreeSet<&str> = shown.iter().map(|f| f.slug).collect();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
-    for f in selected_visible
-        .iter()
-        .chain(currently_enabled.iter().filter(|f| !shown_slugs.contains(f.as_str())))
-    {
+    for f in selected_visible.iter().chain(
+        currently_enabled
+            .iter()
+            .filter(|f| !shown_slugs.contains(f.as_str())),
+    ) {
         if seen.insert(f.as_str()) {
             out.push(f.clone());
         }

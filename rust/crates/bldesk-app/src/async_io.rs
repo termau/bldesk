@@ -356,7 +356,11 @@ impl AsyncRunner {
                 }
                 PendingMutation::UploadBackup { server_id, body } => {
                     match client.upload_backup(server_id, &body, &confirm) {
-                        Ok(a) => ("Upload backup".to_owned(), Some(a), Ok("Submitted".to_owned())),
+                        Ok(a) => (
+                            "Upload backup".to_owned(),
+                            Some(a),
+                            Ok("Submitted".to_owned()),
+                        ),
                         Err(e) => ("Upload backup".to_owned(), None, Err(e)),
                     }
                 }
@@ -388,10 +392,12 @@ impl AsyncRunner {
                         Err(e) => ("Update VPC".to_owned(), None, Err(e)),
                     }
                 }
-                PendingMutation::DeleteVpc { vpc_id } => match client.delete_vpc(vpc_id, &confirm) {
-                    Ok(()) => ("Delete VPC".to_owned(), None, Ok("Deleted VPC".to_owned())),
-                    Err(e) => ("Delete VPC".to_owned(), None, Err(e)),
-                },
+                PendingMutation::DeleteVpc { vpc_id } => {
+                    match client.delete_vpc(vpc_id, &confirm) {
+                        Ok(()) => ("Delete VPC".to_owned(), None, Ok("Deleted VPC".to_owned())),
+                        Err(e) => ("Delete VPC".to_owned(), None, Err(e)),
+                    }
+                }
                 PendingMutation::CreateLoadBalancer { body } => {
                     match client.create_load_balancer(&body, &confirm) {
                         Ok(lb) => (
@@ -464,7 +470,11 @@ impl AsyncRunner {
                 }
                 PendingMutation::CreateDomain { body } => {
                     match client.create_domain(&body, &confirm) {
-                        Ok(d) => ("Add domain".to_owned(), None, Ok(format!("Added {}", d.name))),
+                        Ok(d) => (
+                            "Add domain".to_owned(),
+                            None,
+                            Ok(format!("Added {}", d.name)),
+                        ),
                         Err(e) => ("Add domain".to_owned(), None, Err(e)),
                     }
                 }
@@ -514,10 +524,10 @@ impl AsyncRunner {
                 PendingMutation::CreateSshKey { body } => {
                     match client.create_ssh_key(&body, &confirm) {
                         Ok(k) => (
-                        "Add SSH key".to_owned(),
-                        None,
-                        Ok(format!("Added {}", k.name.as_deref().unwrap_or("SSH key"))),
-                    ),
+                            "Add SSH key".to_owned(),
+                            None,
+                            Ok(format!("Added {}", k.name.as_deref().unwrap_or("SSH key"))),
+                        ),
                         Err(e) => ("Add SSH key".to_owned(), None, Err(e)),
                     }
                 }
@@ -526,14 +536,21 @@ impl AsyncRunner {
                         Ok(k) => (
                             "Update SSH key".to_owned(),
                             None,
-                            Ok(format!("Updated {}", k.name.as_deref().unwrap_or("SSH key"))),
+                            Ok(format!(
+                                "Updated {}",
+                                k.name.as_deref().unwrap_or("SSH key")
+                            )),
                         ),
                         Err(e) => ("Update SSH key".to_owned(), None, Err(e)),
                     }
                 }
                 PendingMutation::DeleteSshKey { key_id } => {
                     match client.delete_ssh_key(key_id, &confirm) {
-                        Ok(()) => ("Delete SSH key".to_owned(), None, Ok("Deleted key".to_owned())),
+                        Ok(()) => (
+                            "Delete SSH key".to_owned(),
+                            None,
+                            Ok("Deleted key".to_owned()),
+                        ),
                         Err(e) => ("Delete SSH key".to_owned(), None, Err(e)),
                     }
                 }
@@ -678,7 +695,7 @@ impl AsyncRunner {
         thread::spawn(move || {
             if bldesk_core::ssh::validate_key_name(&name).is_err() {
                 let _ = tx.send(AsyncResult::KeygenResult(Err(
-                    "Invalid SSH key file name".to_owned(),
+                    "Invalid SSH key file name".to_owned()
                 )));
                 return;
             }

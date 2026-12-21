@@ -133,8 +133,7 @@ pub fn read_queued_action(
 
 fn response_failure(response: &RawResponse) -> ApiError {
     let val = response.json_value();
-    api_failure(val.as_ref(), Some(response.status))
-        .with_retry_after_ms(response.retry_after_ms())
+    api_failure(val.as_ref(), Some(response.status)).with_retry_after_ms(response.retry_after_ms())
 }
 
 fn decode_json<T: DeserializeOwned>(response: &RawResponse) -> Result<T, ApiError> {
@@ -268,8 +267,9 @@ impl BinaryLaneClient {
 
     /// `GET /v2/customers/my/invoices?page=&per_page=`
     pub fn get_invoices(&self, page: u32, per_page: u32) -> Result<InvoicesPage, ApiError> {
-        let resp: InvoicesResponse =
-            self.get_json(&format!("/v2/customers/my/invoices?page={page}&per_page={per_page}"))?;
+        let resp: InvoicesResponse = self.get_json(&format!(
+            "/v2/customers/my/invoices?page={page}&per_page={per_page}"
+        ))?;
         let total = resp.meta.total as usize;
         Ok(InvoicesPage {
             invoices: resp.invoices,
@@ -315,8 +315,7 @@ impl BinaryLaneClient {
 
     /// `GET /v2/servers/{server_id}/user_data`
     pub fn get_server_user_data(&self, server_id: i64) -> Result<Option<String>, ApiError> {
-        let resp: UserData =
-            self.get_json(&format!("/v2/servers/{server_id}/user_data"))?;
+        let resp: UserData = self.get_json(&format!("/v2/servers/{server_id}/user_data"))?;
         Ok(resp.user_data)
     }
 
@@ -328,8 +327,7 @@ impl BinaryLaneClient {
 
     /// `GET /v2/servers/{server_id}/actions`
     pub fn list_server_actions(&self, server_id: i64) -> Result<Vec<Action>, ApiError> {
-        let resp: ActionsResponse =
-            self.get_json(&format!("/v2/servers/{server_id}/actions"))?;
+        let resp: ActionsResponse = self.get_json(&format!("/v2/servers/{server_id}/actions"))?;
         Ok(resp.actions)
     }
 
@@ -376,16 +374,12 @@ impl BinaryLaneClient {
 
     /// `GET /v2/servers/threshold_alerts` (IDs of servers with an exceeded alert).
     pub fn get_fleet_threshold_alerts(&self) -> Result<Vec<i64>, ApiError> {
-        let resp: CurrentServerAlertsResponse =
-            self.get_json("/v2/servers/threshold_alerts")?;
+        let resp: CurrentServerAlertsResponse = self.get_json("/v2/servers/threshold_alerts")?;
         Ok(resp.server_ids)
     }
 
     /// `GET /v2/servers/{server_id}/software`
-    pub fn get_server_software(
-        &self,
-        server_id: i64,
-    ) -> Result<Vec<LicensedSoftware>, ApiError> {
+    pub fn get_server_software(&self, server_id: i64) -> Result<Vec<LicensedSoftware>, ApiError> {
         let resp: LicensedSoftwaresResponse =
             self.get_json(&format!("/v2/servers/{server_id}/software?per_page=200"))?;
         Ok(resp.licensed_software)
@@ -526,10 +520,8 @@ impl BinaryLaneClient {
 
     /// `GET /v2/images/{image_id_or_slug}`
     pub fn get_image(&self, id_or_slug: &str) -> Result<Image, ApiError> {
-        let resp: ImageResponse = self.get_json(&format!(
-            "/v2/images/{}",
-            encode_query_segment(id_or_slug)
-        ))?;
+        let resp: ImageResponse =
+            self.get_json(&format!("/v2/images/{}", encode_query_segment(id_or_slug)))?;
         Ok(resp.image)
     }
 
@@ -761,13 +753,14 @@ impl BinaryLaneClient {
         params: &TakeBackupParams,
         confirm: &ConfirmedMutationToken,
     ) -> Result<Option<Action>, ApiError> {
-        let replacement_strategy = params.replacement_strategy.unwrap_or(
-            if params.backup_id_to_replace.is_some() {
-                BackupReplacementStrategy::Specified
-            } else {
-                BackupReplacementStrategy::Oldest
-            },
-        );
+        let replacement_strategy =
+            params
+                .replacement_strategy
+                .unwrap_or(if params.backup_id_to_replace.is_some() {
+                    BackupReplacementStrategy::Specified
+                } else {
+                    BackupReplacementStrategy::Oldest
+                });
         let backup_type = if replacement_strategy == BackupReplacementStrategy::Specified {
             params.backup_type
         } else {
@@ -960,14 +953,15 @@ impl BinaryLaneClient {
     }
 
     /// `GET /v2/load_balancers/availability`
-    pub fn get_load_balancer_availability(&self) -> Result<LoadBalancerAvailabilityResponse, ApiError> {
+    pub fn get_load_balancer_availability(
+        &self,
+    ) -> Result<LoadBalancerAvailabilityResponse, ApiError> {
         self.get_json("/v2/load_balancers/availability")
     }
 
     /// `GET /v2/load_balancers/{load_balancer_id}`
     pub fn get_load_balancer(&self, lb_id: i64) -> Result<LoadBalancer, ApiError> {
-        let resp: LoadBalancerResponse =
-            self.get_json(&format!("/v2/load_balancers/{lb_id}"))?;
+        let resp: LoadBalancerResponse = self.get_json(&format!("/v2/load_balancers/{lb_id}"))?;
         Ok(resp.load_balancer)
     }
 
@@ -1059,7 +1053,10 @@ impl BinaryLaneClient {
         body: &ForwardingRulesRequest,
         _confirm: &ConfirmedMutationToken,
     ) -> Result<(), ApiError> {
-        self.delete_json(&format!("/v2/load_balancers/{lb_id}/forwarding_rules"), body)?;
+        self.delete_json(
+            &format!("/v2/load_balancers/{lb_id}/forwarding_rules"),
+            body,
+        )?;
         Ok(())
     }
 
@@ -1193,9 +1190,8 @@ impl BinaryLaneClient {
     /// `GET /v2/account/keys` (all pages).
     pub fn list_ssh_keys(&self) -> Result<Vec<SshKey>, ApiError> {
         fetch_all_pages(|page, per_page| {
-            let resp: SshKeysResponse = self.get_json(&format!(
-                "/v2/account/keys?page={page}&per_page={per_page}"
-            ))?;
+            let resp: SshKeysResponse =
+                self.get_json(&format!("/v2/account/keys?page={page}&per_page={per_page}"))?;
             Ok(PageResult {
                 total: Some(resp.meta.total as usize),
                 items: resp.ssh_keys,

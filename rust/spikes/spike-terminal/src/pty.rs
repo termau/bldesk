@@ -73,7 +73,9 @@ impl PtySession {
         let prev = ACTIVE_COUNT.fetch_add(1, Ordering::AcqRel);
         if prev >= MAX_SESSIONS {
             ACTIVE_COUNT.fetch_sub(1, Ordering::AcqRel);
-            return Err("At most 32 SSH sessions can run at once. Close a session first.".to_owned());
+            return Err(
+                "At most 32 SSH sessions can run at once. Close a session first.".to_owned(),
+            );
         }
 
         let res = (|| -> Result<Self, String> {

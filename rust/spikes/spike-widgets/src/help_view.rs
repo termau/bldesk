@@ -50,7 +50,11 @@ impl HelpState {
             .copied()
             .filter(|w| !STOP_WORDS.contains(w))
             .collect();
-        let words = if meaningful.is_empty() { all } else { meaningful };
+        let words = if meaningful.is_empty() {
+            all
+        } else {
+            meaningful
+        };
         let mut hits = Vec::new();
         for doc in &self.docs {
             let title = doc.title.to_ascii_lowercase();
@@ -89,13 +93,17 @@ impl HelpState {
                 self.last_link = Some(if heading.is_empty() {
                     format!("Followed internal link → help:{slug}")
                 } else {
-                    format!("Followed internal link → help:{slug}#{heading} (note: anchor auto-scroll not wired in spike)")
+                    format!(
+                        "Followed internal link → help:{slug}#{heading} (note: anchor auto-scroll not wired in spike)"
+                    )
                 });
             } else {
                 self.last_link = Some(format!("Cross-link target not bundled in spike: {href}"));
             }
         } else {
-            self.last_link = Some(format!("External/deep link clicked (no browser opened): {href}"));
+            self.last_link = Some(format!(
+                "External/deep link clicked (no browser opened): {href}"
+            ));
         }
     }
 }
@@ -209,7 +217,8 @@ pub fn view<S: 'static>(
 
     if let Some(note) = &st.last_link {
         reader = reader.child(
-            Callout::new().variant(CalloutVariant::Info)
+            Callout::new()
+                .variant(CalloutVariant::Info)
                 .description(note.clone())
                 .build(k)
                 .key("help-link-banner"),

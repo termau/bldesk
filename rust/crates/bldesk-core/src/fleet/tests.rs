@@ -33,14 +33,30 @@ fn map_footer_fits_and_ellipsises() {
     assert_eq!(f.exposure, "22");
     assert_eq!(f.addresses, "203.0.113.20 \u{00b7} 10.21.0.100");
 
-    let f2 = card_footer("80 443 9090 +3", Some("203.0.113.20"), Some("10.21.0.100"), NODE_W);
+    let f2 = card_footer(
+        "80 443 9090 +3",
+        Some("203.0.113.20"),
+        Some("10.21.0.100"),
+        NODE_W,
+    );
     assert_eq!(f2.addresses, "203.0.113.20");
     assert_eq!(f2.exposure, "80 443 9090 +3");
 
-    let long = card_footer("1024-65535 2000-3000 4000-5000 6000-7000", Some("203.0.113.20"), Some("10.21.0.100"), NODE_W);
+    let long = card_footer(
+        "1024-65535 2000-3000 4000-5000 6000-7000",
+        Some("203.0.113.20"),
+        Some("10.21.0.100"),
+        NODE_W,
+    );
     assert!(long.exposure.ends_with('\u{2026}'));
 
-    let narrow = card_footer_with("none", Some("203.0.113.20"), Some("10.21.0.100"), NODE_W, |t, _| t.len() as f64 * 5.0);
+    let narrow = card_footer_with(
+        "none",
+        Some("203.0.113.20"),
+        Some("10.21.0.100"),
+        NODE_W,
+        |t, _| t.len() as f64 * 5.0,
+    );
     assert_eq!(narrow.addresses, "203.0.113.20 \u{00b7} 10.21.0.100");
 
     // Layout determinism & geometry.
@@ -58,7 +74,11 @@ fn map_footer_fits_and_ellipsises() {
         exposure_level: Some(crate::firewall::matrix::AuditLevel::Red),
         flags: vec![],
     }];
-    let vpcs = vec![MapVpc { id: 10, name: "prod".to_string(), cidr: VPC.to_string() }];
+    let vpcs = vec![MapVpc {
+        id: 10,
+        name: "prod".to_string(),
+        cidr: VPC.to_string(),
+    }];
     let lbs = vec![MapLb {
         id: 2,
         name: "lb-1".to_string(),
@@ -80,14 +100,40 @@ fn map_footer_fits_and_ellipsises() {
 
     // Exposure helper re-export matches.
     let pub_list = vec![PUBLIC.to_string()];
-    assert!(network_map::exposes(Some(&[fw_rule(RuleAction::Accept, RuleProtocol::Tcp, Some(&["20:30"]), &["0.0.0.0/0"], &["0.0.0.0/0"]), fw_rule(RuleAction::Drop, RuleProtocol::All, None, &["0.0.0.0/0"], &["0.0.0.0/0"])]), 22, Some(&pub_list)));
+    assert!(network_map::exposes(
+        Some(&[
+            fw_rule(
+                RuleAction::Accept,
+                RuleProtocol::Tcp,
+                Some(&["20:30"]),
+                &["0.0.0.0/0"],
+                &["0.0.0.0/0"]
+            ),
+            fw_rule(
+                RuleAction::Drop,
+                RuleProtocol::All,
+                None,
+                &["0.0.0.0/0"],
+                &["0.0.0.0/0"]
+            )
+        ]),
+        22,
+        Some(&pub_list)
+    ));
 }
 
 // ===========================================================================
 // test-threshold-alerts.mjs
 // ===========================================================================
 
-fn alert_fixture(alert_type: &str, name: &str, unit: &str, enabled: bool, value: f64, current: Option<f64>) -> ThresholdAlert {
+fn alert_fixture(
+    alert_type: &str,
+    name: &str,
+    unit: &str,
+    enabled: bool,
+    value: f64,
+    current: Option<f64>,
+) -> ThresholdAlert {
     ThresholdAlert {
         alert_type: alert_type.to_string(),
         name: name.to_string(),
@@ -104,35 +150,105 @@ fn alert_fixture(alert_type: &str, name: &str, unit: &str, enabled: bool, value:
 fn rules_fixture() -> Vec<ThresholdAlert> {
     vec![
         alert_fixture("cpu", "CPU Usage", "%", true, 80.0, Some(35.0)),
-        alert_fixture("storage-requests", "Disk I/O Requests", "requests/second", true, 500.0, Some(100.0)),
-        alert_fixture("network-outgoing", "Outgoing Network Traffic", "kilobytes/second", false, 500.0, Some(100.0)),
-        alert_fixture("memory-used", "Memory Consumption", "%", true, 100.0, Some(40.0)),
+        alert_fixture(
+            "storage-requests",
+            "Disk I/O Requests",
+            "requests/second",
+            true,
+            500.0,
+            Some(100.0),
+        ),
+        alert_fixture(
+            "network-outgoing",
+            "Outgoing Network Traffic",
+            "kilobytes/second",
+            false,
+            500.0,
+            Some(100.0),
+        ),
+        alert_fixture(
+            "memory-used",
+            "Memory Consumption",
+            "%",
+            true,
+            100.0,
+            Some(40.0),
+        ),
     ]
 }
 
 #[test]
 fn threshold_alerts_formatting_and_exceeded_logic() {
     assert_eq!(format_alert_value(92.0, "%"), "92%");
-    assert_eq!(format_alert_value(500.0, "requests/second"), "500 requests/second");
+    assert_eq!(
+        format_alert_value(500.0, "requests/second"),
+        "500 requests/second"
+    );
     assert_eq!(format_alert_value(3.0, ""), "3");
 
-    assert!(!is_alert_exceeded(&alert_fixture("cpu", "CPU", "%", true, 80.0, Some(79.0))));
-    assert!(is_alert_exceeded(&alert_fixture("cpu", "CPU", "%", true, 80.0, Some(80.0))));
-    assert!(!is_alert_exceeded(&alert_fixture("cpu", "CPU", "%", false, 80.0, Some(99.0))));
-    assert!(!is_alert_exceeded(&alert_fixture("cpu", "CPU", "%", true, 0.0, None)));
-    assert!(is_alert_exceeded(&alert_fixture("cpu", "CPU", "%", true, 0.0, Some(0.0))));
+    assert!(!is_alert_exceeded(&alert_fixture(
+        "cpu",
+        "CPU",
+        "%",
+        true,
+        80.0,
+        Some(79.0)
+    )));
+    assert!(is_alert_exceeded(&alert_fixture(
+        "cpu",
+        "CPU",
+        "%",
+        true,
+        80.0,
+        Some(80.0)
+    )));
+    assert!(!is_alert_exceeded(&alert_fixture(
+        "cpu",
+        "CPU",
+        "%",
+        false,
+        80.0,
+        Some(99.0)
+    )));
+    assert!(!is_alert_exceeded(&alert_fixture(
+        "cpu", "CPU", "%", true, 0.0, None
+    )));
+    assert!(is_alert_exceeded(&alert_fixture(
+        "cpu",
+        "CPU",
+        "%",
+        true,
+        0.0,
+        Some(0.0)
+    )));
 
     let raised = raised_alerts(&[
         alert_fixture("cpu", "CPU Usage", "%", true, 80.0, Some(92.0)),
-        alert_fixture("memory-used", "Memory Consumption", "%", true, 100.0, Some(103.0)),
+        alert_fixture(
+            "memory-used",
+            "Memory Consumption",
+            "%",
+            true,
+            100.0,
+            Some(103.0),
+        ),
     ]);
-    assert_eq!(describe_raised_alert(&raised[0]), "CPU Usage 92% (alert at 80%)");
-    assert_eq!(describe_reached_alert(&raised[1]), "Memory Consumption has reached 103% (alert threshold is 100%)");
+    assert_eq!(
+        describe_raised_alert(&raised[0]),
+        "CPU Usage 92% (alert at 80%)"
+    );
+    assert_eq!(
+        describe_reached_alert(&raised[1]),
+        "Memory Consumption has reached 103% (alert threshold is 100%)"
+    );
     assert_eq!(alert_count_label(Some(&raised)), "2 alerts triggered");
     assert_eq!(alert_count_label(Some(&raised[..1])), "1 alert triggered");
     assert_eq!(alert_count_label(Some(&[])), "Alert triggered");
     assert_eq!(alert_count_label(None), "Alert triggered");
-    assert_eq!(alert_summary(None), "BinaryLane reports a threshold alert on this server");
+    assert_eq!(
+        alert_summary(None),
+        "BinaryLane reports a threshold alert on this server"
+    );
     assert!(alert_summary(Some(&[])).contains("none of its enabled alerts is at its threshold"));
 }
 
@@ -141,18 +257,54 @@ fn threshold_alerts_limits_edits_and_refresh_safety() {
     assert_eq!(short_unit("requests/second"), "req/s");
     assert_eq!(short_unit("kilobytes/second"), "kB/s");
     assert_eq!(short_unit("widgets/day"), "widgets/day");
-    assert_eq!(alert_value_limits("cpu", "%"), AlertValueLimits { min: 1, max: Some(100) });
-    assert_eq!(alert_value_limits("memory-used", "%"), AlertValueLimits { min: 1, max: None });
-    assert_eq!(describe_rule(true, 500.0, "requests/second"), "on at 500 req/s");
+    assert_eq!(
+        alert_value_limits("cpu", "%"),
+        AlertValueLimits {
+            min: 1,
+            max: Some(100)
+        }
+    );
+    assert_eq!(
+        alert_value_limits("memory-used", "%"),
+        AlertValueLimits { min: 1, max: None }
+    );
+    assert_eq!(
+        describe_rule(true, 500.0, "requests/second"),
+        "on at 500 req/s"
+    );
     assert_eq!(describe_rule(false, 80.0, "%"), "off");
 
     let rules = rules_fixture();
     let mut edits = BTreeMap::new();
-    edits = apply_alert_edit(&rules, &edits, "cpu", AlertEdit { enabled: Some(false), value: None });
-    edits = apply_alert_edit(&rules, &edits, "cpu", AlertEdit { enabled: Some(true), value: None });
+    edits = apply_alert_edit(
+        &rules,
+        &edits,
+        "cpu",
+        AlertEdit {
+            enabled: Some(false),
+            value: None,
+        },
+    );
+    edits = apply_alert_edit(
+        &rules,
+        &edits,
+        "cpu",
+        AlertEdit {
+            enabled: Some(true),
+            value: None,
+        },
+    );
     assert!(edits.is_empty());
 
-    edits = apply_alert_edit(&rules, &edits, "storage-requests", AlertEdit { enabled: None, value: Some(Some(700.0)) });
+    edits = apply_alert_edit(
+        &rules,
+        &edits,
+        "storage-requests",
+        AlertEdit {
+            enabled: None,
+            value: Some(Some(700.0)),
+        },
+    );
     let mut refreshed = rules.clone();
     refreshed[0].enabled = false;
     let pending = pending_alert_changes(&refreshed, &edits);
@@ -162,7 +314,15 @@ fn threshold_alerts_limits_edits_and_refresh_safety() {
     assert_eq!(pending.changes[0].request.value, Some(700.0));
 
     // Invalid values block only that rule.
-    edits = apply_alert_edit(&rules, &edits, "cpu", AlertEdit { enabled: None, value: Some(Some(101.0)) });
+    edits = apply_alert_edit(
+        &rules,
+        &edits,
+        "cpu",
+        AlertEdit {
+            enabled: None,
+            value: Some(Some(101.0)),
+        },
+    );
     let pending2 = pending_alert_changes(&rules, &edits);
     assert_eq!(pending2.invalid, vec!["cpu"]);
     assert_eq!(pending2.changes.len(), 1);
@@ -174,10 +334,22 @@ fn threshold_alerts_limits_edits_and_refresh_safety() {
 
 #[test]
 fn restart_actions_and_unpublished_rescue_mode() {
-    for t in ["change_network", "change_separate_private_network_interface", "change_vpc_ipv4"] {
+    for t in [
+        "change_network",
+        "change_separate_private_network_interface",
+        "change_vpc_ipv4",
+    ] {
         assert!(restarts_server(Some(t)), "{t}");
     }
-    for t in ["change_ipv6", "reboot", "power_cycle", "shutdown", "power_on", "resize", ""] {
+    for t in [
+        "change_ipv6",
+        "reboot",
+        "power_cycle",
+        "shutdown",
+        "power_on",
+        "resize",
+        "",
+    ] {
         assert!(!restarts_server(Some(t)), "{t}");
     }
     assert!(!restarts_server(None));
@@ -187,7 +359,10 @@ fn restart_actions_and_unpublished_rescue_mode() {
 
     assert!(is_unpublished_action("enable_rescue_mode"));
     assert!(!is_unpublished_action("reboot"));
-    assert_eq!(unpublished_action_notes("enable_rescue_mode"), Some(vec![UNPUBLISHED_ACTION_NOTE]));
+    assert_eq!(
+        unpublished_action_notes("enable_rescue_mode"),
+        Some(vec![UNPUBLISHED_ACTION_NOTE])
+    );
     assert_eq!(describe_action_type("change_vpc_ipv4"), "Change VPC IPv4");
     assert_eq!(describe_action_type(""), "Server action");
     assert!(power_action_summary("power_off").contains("pulling the plug"));
@@ -203,8 +378,19 @@ fn power_state_status_heatmap_features_watch_and_distro() {
 
     assert_eq!(describe_status(Some("archive")).hint, Some(ARCHIVE_HINT));
     assert!(describe_status(Some("new")).busy);
-    assert_eq!(compare_servers_for_list(Some("active"), Some("web-2"), Some("active"), Some("web-10")), std::cmp::Ordering::Less);
-    assert_eq!(compare_servers_for_list(Some("new"), Some("z"), Some("active"), Some("a")), std::cmp::Ordering::Less);
+    assert_eq!(
+        compare_servers_for_list(
+            Some("active"),
+            Some("web-2"),
+            Some("active"),
+            Some("web-10")
+        ),
+        std::cmp::Ordering::Less
+    );
+    assert_eq!(
+        compare_servers_for_list(Some("new"), Some("z"), Some("active"), Some("a")),
+        std::cmp::Ordering::Less
+    );
 
     assert_eq!(heat_bucket(0.49), 0);
     assert_eq!(heat_bucket(0.5), 1);
@@ -217,9 +403,16 @@ fn power_state_status_heatmap_features_watch_and_distro() {
     assert_eq!(win.len(), 1);
     let linux = visible_features(&avail, Some("Ubuntu"));
     assert_eq!(linux.len(), 2);
-    let merged = merge_hidden_features(&["emulated-hyperv".to_string()], &["local-rtc".to_string(), "cloud-init".to_string()], &win);
+    let merged = merge_hidden_features(
+        &["emulated-hyperv".to_string()],
+        &["local-rtc".to_string(), "cloud-init".to_string()],
+        &win,
+    );
     assert_eq!(merged, vec!["emulated-hyperv", "local-rtc", "cloud-init"]);
-    assert_eq!(format_machine_type("pc_i440fx_7point2point1"), "pc-i440fx-7.2.1");
+    assert_eq!(
+        format_machine_type("pc_i440fx_7point2point1"),
+        "pc-i440fx-7.2.1"
+    );
 
     assert_eq!(logo_key_for_distribution(Some("AlmaLinux")), "alma");
     assert_eq!(logo_key_for_distribution(Some("cPanel+WHM")), "cpanel");
@@ -248,7 +441,10 @@ fn power_state_status_heatmap_features_watch_and_distro() {
     assert!(ev1.is_empty());
 
     let (_, ev2) = watch.observe(&FleetWatchInput {
-        servers: &[FleetWatchServer { status: "off".to_string(), ..srv }],
+        servers: &[FleetWatchServer {
+            status: "off".to_string(),
+            ..srv
+        }],
         is_fetched_after_mount: true,
         in_progress: 0,
         awaiting_answer_ids: &[99],

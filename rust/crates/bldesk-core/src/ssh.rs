@@ -373,7 +373,10 @@ fn is_posix_safe(word: &str) -> bool {
     !word.is_empty()
         && word.bytes().all(|b| {
             b.is_ascii_alphanumeric()
-                || matches!(b, b'@' | b'%' | b'+' | b'=' | b':' | b',' | b'.' | b'/' | b'_' | b'-')
+                || matches!(
+                    b,
+                    b'@' | b'%' | b'+' | b'=' | b':' | b',' | b'.' | b'/' | b'_' | b'-'
+                )
         })
 }
 
@@ -519,8 +522,9 @@ pub fn mac_terminal_command(name: &str, target: &SshTarget) -> Result<TerminalCo
         }),
         _ => {
             let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
-            let applescript =
-                format!("tell application \"Terminal\"\n  activate\n  do script \"{escaped}\"\nend tell");
+            let applescript = format!(
+                "tell application \"Terminal\"\n  activate\n  do script \"{escaped}\"\nend tell"
+            );
             Ok(TerminalCommand {
                 terminal_name: "Terminal.app".to_owned(),
                 program: "osascript".to_owned(),
@@ -628,7 +632,9 @@ pub fn validate_key_name(name: &str) -> Result<(), String> {
     }
     let lower = name.to_ascii_lowercase();
     if name.ends_with(".pub") || RESERVED_SSH_FILES.contains(&lower.as_str()) {
-        return Err(format!("\"{name}\" is a file OpenSSH uses. Choose another name."));
+        return Err(format!(
+            "\"{name}\" is a file OpenSSH uses. Choose another name."
+        ));
     }
     Ok(())
 }
@@ -846,16 +852,28 @@ mod tests {
             vec!["ssh", "root@localhost"]
         );
         assert!(validate_ssh_target(&SshTarget::new("-oProxyCommand=bad")).is_err());
-        assert_eq!(ssh_uri_host("fe80::1%eth0"), Some("[fe80::1%25eth0]".into()));
+        assert_eq!(
+            ssh_uri_host("fe80::1%eth0"),
+            Some("[fe80::1%25eth0]".into())
+        );
         assert_eq!(normalise_ssh_host("[::1]"), Some("::1".into()));
     }
 
     #[test]
     fn key_name_rules_match_bldesk() {
-        assert_eq!(key_name_from_public_file("id_ed25519.pub"), Some("id_ed25519"));
-        assert_eq!(key_name_from_public_file("my.pubkey.pub"), Some("my.pubkey"));
+        assert_eq!(
+            key_name_from_public_file("id_ed25519.pub"),
+            Some("id_ed25519")
+        );
+        assert_eq!(
+            key_name_from_public_file("my.pubkey.pub"),
+            Some("my.pubkey")
+        );
         assert_eq!(key_name_from_public_file("work.pub.pub"), Some("work.pub"));
-        assert_eq!(key_name_from_public_file("a.pub-backup.pub"), Some("a.pub-backup"));
+        assert_eq!(
+            key_name_from_public_file("a.pub-backup.pub"),
+            Some("a.pub-backup")
+        );
         assert_eq!(key_name_from_public_file("id_ed25519"), None);
         assert_eq!(key_name_from_public_file(".pub"), None);
         assert_eq!(key_name_from_public_file("known_hosts"), None);
@@ -866,7 +884,15 @@ mod tests {
 
     #[test]
     fn shell_quoting_and_native_launchers() {
-        let awkward = ["a b", "it's", "q\"uote", "$HOME", "back\\slash", "semi;colon", "`tick`"];
+        let awkward = [
+            "a b",
+            "it's",
+            "q\"uote",
+            "$HOME",
+            "back\\slash",
+            "semi;colon",
+            "`tick`",
+        ];
         let mut argv = vec!["printf".to_owned(), "[%s]".to_owned()];
         argv.extend(awkward.iter().map(|s| (*s).to_owned()));
         let script = iterm2_script(&argv);
@@ -908,11 +934,26 @@ mod tests {
         ];
         let mut store = ProfileKeyAssociations::default();
         assert_eq!(store.resolve_key_for(Some(1), &keys), None);
-        store.set_key(1, Some("/tmp/a".into()), KeyAssociationSource::Learned, Some(&keys));
-        store.set_key(2, Some("/tmp/b".into()), KeyAssociationSource::Manual, Some(&keys));
+        store.set_key(
+            1,
+            Some("/tmp/a".into()),
+            KeyAssociationSource::Learned,
+            Some(&keys),
+        );
+        store.set_key(
+            2,
+            Some("/tmp/b".into()),
+            KeyAssociationSource::Manual,
+            Some(&keys),
+        );
         assert_eq!(store.resolve_key_for(Some(2), &keys), Some("/tmp/b".into()));
         assert_eq!(store.resolve_key_for(Some(3), &keys), Some("/tmp/a".into()));
-        store.set_key(3, Some("/tmp/a".into()), KeyAssociationSource::Manual, Some(&keys[..1]));
+        store.set_key(
+            3,
+            Some("/tmp/a".into()),
+            KeyAssociationSource::Manual,
+            Some(&keys[..1]),
+        );
         assert!(!store.associations.contains_key(&2));
     }
 
@@ -920,7 +961,10 @@ mod tests {
     fn existing_key_files_rejects_relative_and_control_chars() {
         assert!(existing_key_files(&["relative-key".into()]).is_err());
         assert!(existing_key_files(&["/tmp/bad\nkey".into()]).is_err());
-        assert_eq!(existing_key_files(&["/definitely/missing/key".into()]).unwrap(), vec![]);
+        assert_eq!(
+            existing_key_files(&["/definitely/missing/key".into()]).unwrap(),
+            vec![]
+        );
     }
 
     #[test]

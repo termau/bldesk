@@ -43,14 +43,11 @@ impl BackupSlot {
 
 pub const TEMPORARY_SLOT_LABEL: &str = "Temporary (kept up to 48 hours)";
 
-pub const TEMPORARY_BACKUP_TERMS: &str =
-    "A temporary backup is kept for up to 48 hours, and at most two can be taken of a server in any seven day period.";
+pub const TEMPORARY_BACKUP_TERMS: &str = "A temporary backup is kept for up to 48 hours, and at most two can be taken of a server in any seven day period.";
 
-pub const NO_SCHEDULED_BACKUPS_WARNING: &str =
-    "This server has no scheduled backups. BinaryLane keeps backups of a server only on a backup schedule: apart from one you take by hand, which is kept for up to 48 hours, it holds no copy of this server's data. Anything lost from the server, such as deleted, overwritten or corrupted data, is lost for good.";
+pub const NO_SCHEDULED_BACKUPS_WARNING: &str = "This server has no scheduled backups. BinaryLane keeps backups of a server only on a backup schedule: apart from one you take by hand, which is kept for up to 48 hours, it holds no copy of this server's data. Anything lost from the server, such as deleted, overwritten or corrupted data, is lost for good.";
 
-pub const NO_SCHEDULED_BACKUPS_EMPTY: &str =
-    "A backup taken now is a temporary one, kept for up to 48 hours. Enable Daily Backups above, or use the Backups section of Change Plan, to keep scheduled backups.";
+pub const NO_SCHEDULED_BACKUPS_EMPTY: &str = "A backup taken now is a temporary one, kept for up to 48 hours. Enable Daily Backups above, or use the Backups section of Change Plan, to keep scheduled backups.";
 
 pub const ISO_IMAGE_RESTRICTION: &str =
     "ISO images can be attached, but cannot be downloaded or restored.";
@@ -141,7 +138,10 @@ pub fn is_iso_backup(image: Option<&ExistingBackup>) -> bool {
 }
 
 /// Named replacement cannot use a locked, attached or unknown-type image.
-pub fn replaceable_backups(existing: &[ExistingBackup], attached_id: Option<i64>) -> Vec<ExistingBackup> {
+pub fn replaceable_backups(
+    existing: &[ExistingBackup],
+    attached_id: Option<i64>,
+) -> Vec<ExistingBackup> {
     existing
         .iter()
         .filter(|backup| {

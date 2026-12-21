@@ -72,7 +72,14 @@ fn alpha(mut c: Color, a: f32) -> Color {
 
 /// Appends seam-free rects for `ch` inside cell `(x, 0, cw, ch_h)` to `shape`.
 /// Returns `true` if the character was drawn as vector geometry.
-pub fn draw_cell_symbol(shape: Shape, ch: char, x: f32, cw: f32, h: f32, fg: Color) -> (Shape, bool) {
+pub fn draw_cell_symbol(
+    shape: Shape,
+    ch: char,
+    x: f32,
+    cw: f32,
+    h: f32,
+    fg: Color,
+) -> (Shape, bool) {
     let thin = (cw * 0.13).clamp(1.0, 1.5);
     let thick = (cw * 0.25).clamp(2.0, 3.0);
     let mx = x + (cw - thin) * 0.5;

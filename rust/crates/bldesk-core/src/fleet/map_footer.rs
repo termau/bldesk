@@ -49,11 +49,12 @@ where
         Some(priv_addr) => format!("{pub_addr} \u{00b7} {priv_addr}"),
         None => pub_addr.to_string(),
     };
-    let addresses = if measure(exposure, FooterRole::Port) + measure(&both, FooterRole::Address) <= room {
-        both
-    } else {
-        pub_addr.to_string()
-    };
+    let addresses =
+        if measure(exposure, FooterRole::Port) + measure(&both, FooterRole::Address) <= room {
+            both
+        } else {
+            pub_addr.to_string()
+        };
     let left = room - measure(&addresses, FooterRole::Address);
     let mut label = exposure.to_string();
     while label.chars().count() > 1 && measure(&label, FooterRole::Port) > left {

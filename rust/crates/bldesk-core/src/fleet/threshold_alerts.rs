@@ -53,10 +53,7 @@ pub fn format_alert_value(value: f64, unit: &str) -> String {
 
 /// An enabled alert whose latest measured value is at or above its threshold.
 pub fn is_alert_exceeded(alert: &ThresholdAlert) -> bool {
-    alert.enabled
-        && alert
-            .current_value
-            .is_some_and(|cur| cur >= alert.value)
+    alert.enabled && alert.current_value.is_some_and(|cur| cur >= alert.value)
 }
 
 pub fn raised_alerts(alerts: &[ThresholdAlert]) -> Vec<RaisedAlert> {
@@ -78,7 +75,10 @@ pub fn raised_alerts(alerts: &[ThresholdAlert]) -> Vec<RaisedAlert> {
 }
 
 pub fn describe_raised_alert(alert: &RaisedAlert) -> String {
-    format!("{} {} (alert at {})", alert.name, alert.current, alert.threshold)
+    format!(
+        "{} {} (alert at {})",
+        alert.name, alert.current, alert.threshold
+    )
 }
 
 /// The server page's wording, matching mPanel's banner.

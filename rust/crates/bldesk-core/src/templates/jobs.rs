@@ -7,7 +7,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::TemplateFirewallRule;
-use crate::history::{ChangeId, ChangeOutcome, ChangePatch, ChangeSeverity, ChangeSource, ChangeTarget, HistoryStore, NewChange, utc_now_iso};
+use crate::history::{
+    ChangeId, ChangeOutcome, ChangePatch, ChangeSeverity, ChangeSource, ChangeTarget, HistoryStore,
+    NewChange, utc_now_iso,
+};
 
 /// Maximum time to wait for a newly created server to leave `"new"` (15 minutes).
 pub const TEMPLATE_JOB_TIMEOUT_SECS: u64 = 15 * 60;
@@ -123,7 +126,11 @@ impl TemplateJob {
     }
 
     /// Evaluates a polled server status against the 15-minute deadline.
-    pub fn on_server_status(&mut self, server_status: &str, now_epoch_secs: u64) -> TemplateJobAction {
+    pub fn on_server_status(
+        &mut self,
+        server_status: &str,
+        now_epoch_secs: u64,
+    ) -> TemplateJobAction {
         if self.status != TemplateJobStatus::Waiting {
             return match self.status {
                 TemplateJobStatus::Applying => TemplateJobAction::ApplyFirewallRules,
@@ -138,7 +145,11 @@ impl TemplateJob {
             self.detail = format!(
                 "Applying {} firewall rule{}…",
                 self.firewall_rules.len(),
-                if self.firewall_rules.len() == 1 { "" } else { "s" }
+                if self.firewall_rules.len() == 1 {
+                    ""
+                } else {
+                    "s"
+                }
             );
             return TemplateJobAction::ApplyFirewallRules;
         }
@@ -153,7 +164,11 @@ impl TemplateJob {
         self.detail = format!(
             "Server is “{server_status}”. Waiting to apply {} firewall rule{}…",
             self.firewall_rules.len(),
-            if self.firewall_rules.len() == 1 { "" } else { "s" }
+            if self.firewall_rules.len() == 1 {
+                ""
+            } else {
+                "s"
+            }
         );
         TemplateJobAction::ContinueWaiting
     }
@@ -193,7 +208,10 @@ impl TemplateJob {
     /// Marks the job as completed and settles the pinned History entry.
     pub fn mark_done(&mut self, action_id: Option<u64>, history: &mut HistoryStore) {
         let n = self.firewall_rules.len();
-        let detail = format!("{n} firewall rule{} applied.", if n == 1 { "" } else { "s" });
+        let detail = format!(
+            "{n} firewall rule{} applied.",
+            if n == 1 { "" } else { "s" }
+        );
         self.status = TemplateJobStatus::Done;
         self.detail = detail.clone();
         if let Some(cid) = &self.change_id {
@@ -211,7 +229,9 @@ impl TemplateJob {
 
     /// Marks the job as failed and settles the pinned History entry.
     pub fn mark_failed(&mut self, err: &str, history: &mut HistoryStore) {
-        let detail = format!("Firewall rules were not applied: {err}. Set them from the server’s Firewall tab.");
+        let detail = format!(
+            "Firewall rules were not applied: {err}. Set them from the server’s Firewall tab."
+        );
         self.status = TemplateJobStatus::Failed;
         self.detail = detail.clone();
         if let Some(cid) = &self.change_id {
@@ -256,8 +276,14 @@ mod tests {
             tags: vec!["baseline".into()],
         });
         assert_eq!(job.status, TemplateJobStatus::Waiting);
-        assert_eq!(job.on_server_status("new", 1_000 + 899), TemplateJobAction::ContinueWaiting);
-        assert!(matches!(job.on_server_status("new", 1_000 + 900), TemplateJobAction::Fail(_)));
+        assert_eq!(
+            job.on_server_status("new", 1_000 + 899),
+            TemplateJobAction::ContinueWaiting
+        );
+        assert!(matches!(
+            job.on_server_status("new", 1_000 + 900),
+            TemplateJobAction::Fail(_)
+        ));
         assert_eq!(job.status, TemplateJobStatus::Failed);
     }
 
@@ -274,7 +300,10 @@ mod tests {
             firewall_rules: vec![sample_rule()],
             tags: vec!["docker".into()],
         });
-        assert_eq!(job.on_server_status("active", 1_020), TemplateJobAction::ApplyFirewallRules);
+        assert_eq!(
+            job.on_server_status("active", 1_020),
+            TemplateJobAction::ApplyFirewallRules
+        );
         let cid = job.record_apply_start(&mut history).unwrap();
         job.mark_done(Some(555), &mut history);
         assert_eq!(job.status, TemplateJobStatus::Done);

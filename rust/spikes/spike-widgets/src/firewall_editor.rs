@@ -185,7 +185,10 @@ impl FirewallEditorState {
     }
 
     pub fn problem_count(&self) -> usize {
-        self.rows.iter().filter(|r| r.has_problem().is_some()).count()
+        self.rows
+            .iter()
+            .filter(|r| r.has_problem().is_some())
+            .count()
     }
 
     pub fn pending_summary(&self) -> String {
@@ -228,7 +231,11 @@ impl FirewallEditorState {
     }
 
     pub fn move_row_by_id(&mut self, item_id: &str, to_index: usize) {
-        let Ok(num) = item_id.strip_prefix("rule-").unwrap_or(item_id).parse::<u64>() else {
+        let Ok(num) = item_id
+            .strip_prefix("rule-")
+            .unwrap_or(item_id)
+            .parse::<u64>()
+        else {
             return;
         };
         if let Some(from) = self.rows.iter().position(|r| r.id == num) {
@@ -255,7 +262,8 @@ impl FirewallEditorState {
             .iter()
             .position(|r| r == &new_rule)
             .unwrap_or(self.rows.len());
-        self.rows.insert(insert_at, DraftRow::new_blank(id, new_rule));
+        self.rows
+            .insert(insert_at, DraftRow::new_blank(id, new_rule));
         self.last_status = Some(format!("Added rule draft at position #{}", insert_at + 1));
     }
 
@@ -409,14 +417,16 @@ pub fn view<S: 'static>(
             )
         };
         page = page.child(
-            Callout::new().variant(variant)
+            Callout::new()
+                .variant(variant)
                 .description(msg)
                 .build(k)
                 .key("fw-dirty-banner"),
         );
     } else if let Some(status) = &st.last_status {
         page = page.child(
-            Callout::new().variant(CalloutVariant::Info)
+            Callout::new()
+                .variant(CalloutVariant::Info)
                 .description(status.clone())
                 .build(k)
                 .key("fw-status-banner"),
@@ -474,7 +484,12 @@ pub fn view<S: 'static>(
         .py(4.0)
         .gap(8.0)
         .center_y()
-        .child(text("ORDER").font(k.ty.small_medium).color(c.text_muted).w(82.0))
+        .child(
+            text("ORDER")
+                .font(k.ty.small_medium)
+                .color(c.text_muted)
+                .w(82.0),
+        )
         .child(
             text("SOURCE")
                 .font(k.ty.small_medium)
@@ -805,13 +820,7 @@ pub fn view<S: 'static>(
                     .child(main_line);
 
                 if let Some(err) = problem_clone {
-                    card = card.child(
-                        text(err)
-                            .font(k_small)
-                            .color(k_danger_fg)
-                            .pl(90.0)
-                            .wrap(),
-                    );
+                    card = card.child(text(err).font(k_small).color(k_danger_fg).pl(90.0).wrap());
                 }
                 card
             },

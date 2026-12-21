@@ -121,7 +121,9 @@ pub fn parse_ipv4_range(entry: &str) -> Option<(u32, u32)> {
     let prefix = match parts.next() {
         None => 32u32,
         Some(bits) => {
-            if parts.next().is_some() || bits.is_empty() || !bits.bytes().all(|b| b.is_ascii_digit())
+            if parts.next().is_some()
+                || bits.is_empty()
+                || !bits.bytes().all(|b| b.is_ascii_digit())
             {
                 return None;
             }
@@ -413,17 +415,16 @@ pub fn audit_server(
     }
     let mut flags = Vec::new();
     let reachable = world_ports(rules, public_ips, &[Protocol::Tcp]);
-    const ADMIN: [(u16, &str); 4] = [
-        (22, "SSH"),
-        (3389, "RDP"),
-        (5900, "VNC"),
-        (2375, "Docker"),
-    ];
+    const ADMIN: [(u16, &str); 4] = [(22, "SSH"), (3389, "RDP"), (5900, "VNC"), (2375, "Docker")];
     for (port, name) in ADMIN {
         if spans_include(&reachable, port) {
             flags.push(AuditFlag {
                 level: AuditLevel::Red,
-                code: if port == 22 { "ssh-world" } else { "admin-world" },
+                code: if port == 22 {
+                    "ssh-world"
+                } else {
+                    "admin-world"
+                },
                 text: format!("{name} ({port}) open"),
             });
         }
@@ -609,11 +610,7 @@ pub fn build_matrix(rules_by_server: &[(u32, Option<&[FwRule]>)]) -> FleetMatrix
     let mut columns: Vec<MatrixColumn> = counts
         .into_iter()
         .map(|(sig, mc)| {
-            let description = mc
-                .descs
-                .into_iter()
-                .max_by_key(|(_, n)| *n)
-                .map(|(d, _)| d);
+            let description = mc.descs.into_iter().max_by_key(|(_, n)| *n).map(|(d, _)| d);
             MatrixColumn {
                 sig,
                 protocol: mc.protocol,
@@ -850,7 +847,13 @@ pub fn insert_rule(existing: &[FwRule], rule: FwRule) -> Vec<FwRule> {
 mod tests {
     use super::*;
 
-    fn r(action: RuleAction, proto: Protocol, src: &[&str], dst: &[&str], ports: &[&str]) -> FwRule {
+    fn r(
+        action: RuleAction,
+        proto: Protocol,
+        src: &[&str],
+        dst: &[&str],
+        ports: &[&str],
+    ) -> FwRule {
         FwRule {
             action,
             protocol: proto,
@@ -864,9 +867,27 @@ mod tests {
     #[test]
     fn first_match_exposure_and_audit() {
         let rules = vec![
-            r(RuleAction::Accept, Protocol::Tcp, &["203.0.113.10/32"], &["0.0.0.0/0"], &["22"]),
-            r(RuleAction::Accept, Protocol::Tcp, &["0.0.0.0/0"], &["0.0.0.0/0"], &["80", "443"]),
-            r(RuleAction::Drop, Protocol::All, &["0.0.0.0/0"], &["0.0.0.0/0"], &[]),
+            r(
+                RuleAction::Accept,
+                Protocol::Tcp,
+                &["203.0.113.10/32"],
+                &["0.0.0.0/0"],
+                &["22"],
+            ),
+            r(
+                RuleAction::Accept,
+                Protocol::Tcp,
+                &["0.0.0.0/0"],
+                &["0.0.0.0/0"],
+                &["80", "443"],
+            ),
+            r(
+                RuleAction::Drop,
+                Protocol::All,
+                &["0.0.0.0/0"],
+                &["0.0.0.0/0"],
+                &[],
+            ),
         ];
         assert!(!exposes_tcp(&rules, 22, &["192.0.2.10"]));
         assert!(exposes_tcp(&rules, 443, &["192.0.2.10"]));
@@ -891,8 +912,20 @@ mod tests {
 
     #[test]
     fn insert_before_catch_all_drop() {
-        let base = vec![r(RuleAction::Drop, Protocol::All, &["0.0.0.0/0"], &["0.0.0.0/0"], &[])];
-        let ssh = r(RuleAction::Accept, Protocol::Tcp, &["203.0.113.10/32"], &["0.0.0.0/0"], &["22"]);
+        let base = vec![r(
+            RuleAction::Drop,
+            Protocol::All,
+            &["0.0.0.0/0"],
+            &["0.0.0.0/0"],
+            &[],
+        )];
+        let ssh = r(
+            RuleAction::Accept,
+            Protocol::Tcp,
+            &["203.0.113.10/32"],
+            &["0.0.0.0/0"],
+            &["22"],
+        );
         let out = insert_rule(&base, ssh);
         assert_eq!(out[0].protocol, Protocol::Tcp);
         assert_eq!(out[1].action, RuleAction::Drop);

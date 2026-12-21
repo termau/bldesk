@@ -90,9 +90,13 @@ pub struct SaveProfileRequest {
 /// Errors returned by [`VaultStore`].
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum VaultError {
-    #[error("This system has no working keyring, so BLDesk cannot encrypt the token. Unlock a Secret Service keyring or explicitly opt in to unencrypted storage.")]
+    #[error(
+        "This system has no working keyring, so BLDesk cannot encrypt the token. Unlock a Secret Service keyring or explicitly opt in to unencrypted storage."
+    )]
     EncryptionUnavailable,
-    #[error("A profile named \"{name}\" already exists. Use the update action on that profile to replace its API key.")]
+    #[error(
+        "A profile named \"{name}\" already exists. Use the update action on that profile to replace its API key."
+    )]
     DuplicateName { name: String },
     #[error("Profile \"{id}\" was not found.")]
     NotFound { id: String },
@@ -295,7 +299,11 @@ impl VaultStore {
         self.write_vault(&vault)
     }
 
-    fn encode_token(&self, token: &str, allow_unencrypted: bool) -> Result<(String, bool), VaultError> {
+    fn encode_token(
+        &self,
+        token: &str,
+        allow_unencrypted: bool,
+    ) -> Result<(String, bool), VaultError> {
         if self.keyring.is_available() {
             let cipher = self
                 .keyring
@@ -423,7 +431,10 @@ mod tests {
     #[test]
     fn config_dir_is_isolated_as_bldesk_rune() {
         let dir = default_config_dir();
-        assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("bldesk-rune"));
+        assert_eq!(
+            dir.file_name().and_then(|n| n.to_str()),
+            Some("bldesk-rune")
+        );
     }
 
     #[test]

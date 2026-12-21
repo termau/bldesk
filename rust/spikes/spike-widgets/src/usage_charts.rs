@@ -107,14 +107,19 @@ fn generate_series(range: TimeRange) -> SeriesSet {
             TimeRange::Day => format!("{i:02}:00"),
             TimeRange::Week => format!("{} {:02}h", days[i / 4], (i % 4) * 6),
             TimeRange::Month => format!("D{}", i + 1),
-            TimeRange::Year => format!("{} {}", months[(i / 2) % 12], if i % 2 == 0 { "1" } else { "15" }),
+            TimeRange::Year => format!(
+                "{} {}",
+                months[(i / 2) % 12],
+                if i % 2 == 0 { "1" } else { "15" }
+            ),
         };
         let wave = ((t * std::f32::consts::TAU + phase_offset).sin() * 0.5 + 0.5).clamp(0.0, 1.0);
         let burst = if (i + 3) % 7 == 0 { 22.0 } else { 0.0 };
         let c0 = (16.0 + wave * 42.0 + burst * 0.8 + ((i * 13) % 7) as f32).clamp(4.0, 96.0);
         let c1 = (11.0 + wave * 34.0 + burst * 0.5 + ((i * 7) % 9) as f32).clamp(3.0, 92.0);
         let tot = (c0 + c1) * 0.5;
-        let ram = (4.2 + wave * 1.4 + t * 0.6 + if i % 9 == 0 { 0.35 } else { 0.0 }).clamp(2.5, 7.6);
+        let ram =
+            (4.2 + wave * 1.4 + t * 0.6 + if i % 9 == 0 { 0.35 } else { 0.0 }).clamp(2.5, 7.6);
         let nin = 180.0 + wave * 920.0 + burst * 28.0 + ((i * 31) % 95) as f32;
         let nout = 120.0 + wave * 640.0 + burst * 18.0 + ((i * 19) % 70) as f32;
         let dr = 95.0 + wave * 480.0 + if i % 6 == 0 { 620.0 } else { 40.0 };
@@ -173,19 +178,65 @@ fn stat_table(k: &Kit, rows: &[(&str, String, String, String)]) -> El {
             .w_full()
             .pb(3.0)
             .border_sides([0.0, 0.0, 1.0, 0.0], c.border_muted)
-            .child(text("Metric").font(k.ty.small_medium).color(c.text_muted).grow(1.4))
-            .child(text("Avg").font(k.ty.small_medium).color(c.text_muted).grow(1.0).align(Align::End))
-            .child(text("Max").font(k.ty.small_medium).color(c.text_muted).grow(1.0).align(Align::End))
-            .child(text("Current").font(k.ty.small_medium).color(c.text_muted).grow(1.0).align(Align::End)),
+            .child(
+                text("Metric")
+                    .font(k.ty.small_medium)
+                    .color(c.text_muted)
+                    .grow(1.4),
+            )
+            .child(
+                text("Avg")
+                    .font(k.ty.small_medium)
+                    .color(c.text_muted)
+                    .grow(1.0)
+                    .align(Align::End),
+            )
+            .child(
+                text("Max")
+                    .font(k.ty.small_medium)
+                    .color(c.text_muted)
+                    .grow(1.0)
+                    .align(Align::End),
+            )
+            .child(
+                text("Current")
+                    .font(k.ty.small_medium)
+                    .color(c.text_muted)
+                    .grow(1.0)
+                    .align(Align::End),
+            ),
     );
     for (name, avg, max, cur) in rows {
         t = t.child(
             row()
                 .w_full()
-                .child(text((*name).to_owned()).font(k.ty.small).color(c.text_base).grow(1.4))
-                .child(text(avg.clone()).font(k.ty.mono).color(c.text_muted).grow(1.0).align(Align::End))
-                .child(text(max.clone()).font(k.ty.mono).color(c.text_muted).grow(1.0).align(Align::End))
-                .child(text(cur.clone()).font(k.ty.mono).color(c.text_strong).grow(1.0).align(Align::End)),
+                .child(
+                    text((*name).to_owned())
+                        .font(k.ty.small)
+                        .color(c.text_base)
+                        .grow(1.4),
+                )
+                .child(
+                    text(avg.clone())
+                        .font(k.ty.mono)
+                        .color(c.text_muted)
+                        .grow(1.0)
+                        .align(Align::End),
+                )
+                .child(
+                    text(max.clone())
+                        .font(k.ty.mono)
+                        .color(c.text_muted)
+                        .grow(1.0)
+                        .align(Align::End),
+                )
+                .child(
+                    text(cur.clone())
+                        .font(k.ty.mono)
+                        .color(c.text_strong)
+                        .grow(1.0)
+                        .align(Align::End),
+                ),
         );
     }
     t
@@ -205,9 +256,17 @@ fn chart_card(k: &Kit, key: &str, title: &str, subtitle: &str, chart: El, stats_
             row()
                 .w_full()
                 .center_y()
-                .child(text(title.to_owned()).font(k.ty.body_medium).color(c.text_strong))
+                .child(
+                    text(title.to_owned())
+                        .font(k.ty.body_medium)
+                        .color(c.text_strong),
+                )
                 .child(spacer())
-                .child(text(subtitle.to_owned()).font(k.ty.small).color(c.text_faint)),
+                .child(
+                    text(subtitle.to_owned())
+                        .font(k.ty.small)
+                        .color(c.text_faint),
+                ),
         )
         .child(chart)
         .child(stats_el)
@@ -285,9 +344,24 @@ pub fn view<S: 'static>(
         stat_table(
             k,
             &[
-                ("Total CPU", format!("{ca:.1}%"), format!("{cm:.1}%"), format!("{cc:.1}%")),
-                ("Core 0", format!("{c0a:.1}%"), format!("{c0m:.1}%"), format!("{c0c:.1}%")),
-                ("Core 1", format!("{c1a:.1}%"), format!("{c1m:.1}%"), format!("{c1c:.1}%")),
+                (
+                    "Total CPU",
+                    format!("{ca:.1}%"),
+                    format!("{cm:.1}%"),
+                    format!("{cc:.1}%"),
+                ),
+                (
+                    "Core 0",
+                    format!("{c0a:.1}%"),
+                    format!("{c0m:.1}%"),
+                    format!("{c0c:.1}%"),
+                ),
+                (
+                    "Core 1",
+                    format!("{c1a:.1}%"),
+                    format!("{c1m:.1}%"),
+                    format!("{c1c:.1}%"),
+                ),
             ],
         ),
     );
@@ -311,7 +385,12 @@ pub fn view<S: 'static>(
         ram_chart,
         stat_table(
             k,
-            &[("Memory", format!("{ra:.2} GB"), format!("{rm:.2} GB"), format!("{rc:.2} GB"))],
+            &[(
+                "Memory",
+                format!("{ra:.2} GB"),
+                format!("{rm:.2} GB"),
+                format!("{rc:.2} GB"),
+            )],
         ),
     );
 
@@ -413,17 +492,13 @@ pub fn view<S: 'static>(
         .child(disk_card)
         .child(iops_card);
 
-    el().key("charts-root")
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .child(
-            col()
-                .w_full()
-                .h_full()
-                .min_h(0.0)
-                .gap(10.0)
-                .child(toolbar)
-                .child(scroll_body),
-        )
+    el().key("charts-root").w_full().h_full().min_h(0.0).child(
+        col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .gap(10.0)
+            .child(toolbar)
+            .child(scroll_body),
+    )
 }

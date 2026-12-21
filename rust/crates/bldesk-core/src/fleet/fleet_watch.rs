@@ -206,7 +206,10 @@ impl FleetWatchState {
                         }),
                         Some(was) if was.status != cur.status => {
                             // First power reading settles the baseline rather than announcing a change.
-                            if !was.power_known && cur.power_known && was.api_status == cur.api_status {
+                            if !was.power_known
+                                && cur.power_known
+                                && was.api_status == cur.api_status
+                            {
                                 continue;
                             }
                             events.push(WatchEvent {

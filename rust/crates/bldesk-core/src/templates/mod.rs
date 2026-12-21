@@ -272,7 +272,11 @@ pub fn render_cloud_init(text: &str, values: &HashMap<String, String>) -> Result
     out.push_str(rest);
 
     if !missing.is_empty() {
-        let noun = if missing.len() == 1 { "value" } else { "values" };
+        let noun = if missing.len() == 1 {
+            "value"
+        } else {
+            "values"
+        };
         return Err(format!("Missing {noun} for {}", missing.join(", ")));
     }
     Ok(out)
@@ -282,7 +286,9 @@ fn is_valid_var_name(s: &str) -> bool {
     let bytes = s.as_bytes();
     !bytes.is_empty()
         && (bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
-        && bytes.iter().all(|&b| b.is_ascii_alphanumeric() || b == b'_')
+        && bytes
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 fn assert_size(doc: &str) -> Result<String, String> {
@@ -412,7 +418,10 @@ pub fn bundle_to_yaml(templates: &[ServerTemplate]) -> Result<String, String> {
 }
 
 /// Imports a template bundle, single template YAML, or raw `#cloud-config` / `#!` script.
-pub fn templates_from_import(text: &str, fallback_name: &str) -> Result<Vec<ServerTemplate>, String> {
+pub fn templates_from_import(
+    text: &str,
+    fallback_name: &str,
+) -> Result<Vec<ServerTemplate>, String> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Err("Nothing to import.".to_owned());
@@ -708,21 +717,21 @@ mod tests {
             created_at: "2026-12-01T00:00:00.000Z".into(),
             updated_at: None,
             source: None,
-            variables: Some(vec![
-                TemplateVariable {
-                    name: "db_password".into(),
-                    label: Some("DB Password".into()),
-                    description: None,
-                    default: Some("must-not-be-saved".into()),
-                    secret: true,
-                    required: true,
-                },
-            ]),
+            variables: Some(vec![TemplateVariable {
+                name: "db_password".into(),
+                label: Some("DB Password".into()),
+                description: None,
+                default: Some("must-not-be-saved".into()),
+                secret: true,
+                required: true,
+            }]),
             spec: ServerTemplateSpec {
                 region: Some("syd".into()),
                 size: Some("std-2vcpu".into()),
                 image: Some("ubuntu-24.04".into()),
-                cloud_init: Some("#cloud-config\nhostname: {{hostname}}\npass: {{db_password}}\n".into()),
+                cloud_init: Some(
+                    "#cloud-config\nhostname: {{hostname}}\npass: {{db_password}}\n".into(),
+                ),
                 ..Default::default()
             },
         };
@@ -735,7 +744,13 @@ mod tests {
         let legacy = "name: Old Snippet\nuser_data: |\n  #cloud-config\n  packages: [curl]\n";
         let migrated = template_from_yaml(legacy).unwrap();
         assert_eq!(migrated.kind, TEMPLATE_KIND);
-        assert!(migrated.spec.cloud_init.unwrap().contains("packages: [curl]"));
+        assert!(
+            migrated
+                .spec
+                .cloud_init
+                .unwrap()
+                .contains("packages: [curl]")
+        );
     }
 
     #[test]
@@ -781,9 +796,18 @@ mod tests {
         let all = starters::starter_templates();
         assert_eq!(all.len(), 8);
         for st in &all {
-            let rules = st.template.spec.firewall_rules.as_ref().expect("starter has firewall rules");
+            let rules = st
+                .template
+                .spec
+                .firewall_rules
+                .as_ref()
+                .expect("starter has firewall rules");
             let last = rules.last().unwrap();
-            assert_eq!(last.action, "drop", "starter {} must end with explicit drop", st.slug);
+            assert_eq!(
+                last.action, "drop",
+                "starter {} must end with explicit drop",
+                st.slug
+            );
             assert_eq!(last.protocol, "all");
             // Ensure every starter serializes cleanly to YAML.
             assert!(template_to_yaml(&st.template).is_ok());

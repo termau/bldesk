@@ -83,7 +83,12 @@ pub fn with_tag(tags: &TagMap, server_ids: &[i64], tag: &str, present: bool) -> 
     }
     let mut next = tags.clone();
     for &id in server_ids {
-        let mut set: BTreeSet<String> = next.get(&id).cloned().unwrap_or_default().into_iter().collect();
+        let mut set: BTreeSet<String> = next
+            .get(&id)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
         if present {
             set.insert(t.clone());
         } else {
@@ -152,7 +157,11 @@ pub fn is_tag_color_key(value: &str) -> bool {
 
 /// Normalises `#rgb`, `#rrggbb` (with or without `#`, any case) to lower-case `#rrggbb`.
 pub fn normalise_hex(raw: &str) -> Option<String> {
-    let s = raw.trim().strip_prefix('#').unwrap_or(raw.trim()).to_ascii_lowercase();
+    let s = raw
+        .trim()
+        .strip_prefix('#')
+        .unwrap_or(raw.trim())
+        .to_ascii_lowercase();
     if s.len() == 3 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
         let mut out = String::with_capacity(7);
         out.push('#');
@@ -186,7 +195,10 @@ pub fn is_tag_color_value(value: &str) -> bool {
     is_tag_color_key(value)
         || (value.len() == 7
             && value.starts_with('#')
-            && value.bytes().skip(1).all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+            && value
+                .bytes()
+                .skip(1)
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
 /// Canonical form: a hex matching a preset becomes that preset key.
@@ -234,7 +246,10 @@ pub fn with_tag_color(colors: &TagColorMap, tag: &str, color: Option<&str>) -> T
 }
 
 pub fn prune_tag_colors(colors: &TagColorMap, tags: &TagMap) -> TagColorMap {
-    let used: HashSet<&str> = tags.values().flat_map(|v| v.iter().map(String::as_str)).collect();
+    let used: HashSet<&str> = tags
+        .values()
+        .flat_map(|v| v.iter().map(String::as_str))
+        .collect();
     colors
         .iter()
         .filter(|(k, _)| used.contains(k.as_str()))
@@ -281,7 +296,10 @@ fn hsl_to_hex(h: f64, s: f64, l: f64) -> String {
 
 /// Assigns colours to newly added tags and prunes colours of removed tags.
 pub fn auto_color_new_tags(prev: &TagMap, next: &TagMap, colors: &TagColorMap) -> TagColorMap {
-    let before: HashSet<&str> = prev.values().flat_map(|v| v.iter().map(String::as_str)).collect();
+    let before: HashSet<&str> = prev
+        .values()
+        .flat_map(|v| v.iter().map(String::as_str))
+        .collect();
     let mut out = prune_tag_colors(colors, next);
     let mut fresh: BTreeSet<&str> = BTreeSet::new();
     for list in next.values() {
@@ -514,7 +532,9 @@ pub fn read_tags_file(raw: &Value) -> Result<ParsedTagsFile, String> {
     for (i, entry) in servers_val.iter().enumerate() {
         let where_label = format!("Server {} in the file", i + 1);
         let Some(eobj) = entry.as_object() else {
-            return Err(format!("{where_label} is not an object with an \"id\" and \"tags\"."));
+            return Err(format!(
+                "{where_label} is not an object with an \"id\" and \"tags\"."
+            ));
         };
         let Some(id) = eobj.get("id").and_then(Value::as_i64).filter(|&id| id >= 0) else {
             return Err(format!("{where_label} has no whole-number \"id\"."));
@@ -525,7 +545,9 @@ pub fn read_tags_file(raw: &Value) -> Result<ParsedTagsFile, String> {
         let own = by_id.entry(id).or_default();
         for t in tags_arr {
             let Some(ts) = t.as_str() else {
-                return Err(format!("{where_label} (id {id}) has a tag that is not text."));
+                return Err(format!(
+                    "{where_label} (id {id}) has a tag that is not text."
+                ));
             };
             let name = normalise_tag(ts);
             if name.is_empty() {
@@ -609,7 +631,10 @@ pub fn plan_tags_import(
         });
     }
 
-    let had: HashSet<&str> = current.values().flat_map(|v| v.iter().map(String::as_str)).collect();
+    let had: HashSet<&str> = current
+        .values()
+        .flat_map(|v| v.iter().map(String::as_str))
+        .collect();
     let new_tags: BTreeSet<String> = changed
         .iter()
         .flat_map(|c| c.after.iter())
@@ -771,12 +796,19 @@ pub fn effective_groups(groups: &[ServerGroup], tags: &TagMap) -> Vec<ServerGrou
 
 pub fn find_group<'a>(groups: &'a [ServerGroup], reference: &str) -> Option<&'a ServerGroup> {
     let trimmed = reference.trim();
-    let name = trimmed.strip_prefix('@').unwrap_or(trimmed).to_ascii_lowercase();
+    let name = trimmed
+        .strip_prefix('@')
+        .unwrap_or(trimmed)
+        .to_ascii_lowercase();
     groups.iter().find(|g| g.name.to_ascii_lowercase() == name)
 }
 
 /// Resolves a group to concrete servers (pinned ids, pattern matches, and matching tag).
-pub fn resolve_group(group: &ServerGroup, servers: &[TargetServer], tags: &TagMap) -> Vec<TargetServer> {
+pub fn resolve_group(
+    group: &ServerGroup,
+    servers: &[TargetServer],
+    tags: &TagMap,
+) -> Vec<TargetServer> {
     let mut ids: HashSet<i64> = group.server_ids.iter().copied().collect();
     if !group.pattern.trim().is_empty() {
         for m in match_servers(servers, &group.pattern).0 {
@@ -858,7 +890,10 @@ pub fn glob_matches(pattern: &str, text: &str) -> bool {
 
 /// Matches a comma-separated expression against servers (by `#id`/id, IPv4 prefix, glob, exact name, or name prefix).
 /// Returns `(matches_in_server_order, unmatched_patterns)`.
-pub fn match_servers(servers: &[TargetServer], expression: &str) -> (Vec<TargetMatch>, Vec<String>) {
+pub fn match_servers(
+    servers: &[TargetServer],
+    expression: &str,
+) -> (Vec<TargetMatch>, Vec<String>) {
     let mut seen = HashSet::new();
     let mut matches = Vec::new();
     let mut unmatched = Vec::new();
@@ -999,6 +1034,9 @@ mod tests {
         assert_eq!(expanded, "#2,#3");
         assert_eq!(unknown, vec!["@missing"]);
         let (gm, _) = match_servers(&fleet, &expanded);
-        assert_eq!(gm.iter().map(|x| x.server.id).collect::<Vec<_>>(), vec![2, 3]);
+        assert_eq!(
+            gm.iter().map(|x| x.server.id).collect::<Vec<_>>(),
+            vec![2, 3]
+        );
     }
 }

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::firewall::rules::{
-    is_ipv4_or_range, FirewallRule, RuleAction, RuleProtocol, ANY_ADDRESS, MAX_DESCRIPTION,
+    ANY_ADDRESS, FirewallRule, MAX_DESCRIPTION, RuleAction, RuleProtocol, is_ipv4_or_range,
 };
 
 /// One rule as it is shown and edited.
@@ -166,7 +166,10 @@ pub fn problems_of(row: &DraftRow) -> RowProblems {
     };
     let ports = split_list(&row.ports);
     let o = &row.original;
-    let orig_has_ports = o.destination_ports.as_deref().is_some_and(|p| !p.is_empty());
+    let orig_has_ports = o
+        .destination_ports
+        .as_deref()
+        .is_some_and(|p| !p.is_empty());
     let needs_ports = matches!(row.protocol, RuleProtocol::Tcp | RuleProtocol::Udp)
         && (row.protocol != o.protocol || orig_has_ports);
     if row.protocol == RuleProtocol::Icmp && !ports.is_empty() {
@@ -334,7 +337,16 @@ pub fn same_rules(a: &[FirewallRule], b: &[FirewallRule]) -> bool {
             .all(|(x, y)| canonical_rule(x) == canonical_rule(y))
 }
 
-fn canonical_rule(r: &FirewallRule) -> (RuleAction, RuleProtocol, &[String], &[String], &[String], &str) {
+fn canonical_rule(
+    r: &FirewallRule,
+) -> (
+    RuleAction,
+    RuleProtocol,
+    &[String],
+    &[String],
+    &[String],
+    &str,
+) {
     (
         r.action,
         r.protocol,

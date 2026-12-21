@@ -54,7 +54,9 @@ pub fn split_mpanel_list(text: &str) -> Vec<String> {
     if text.trim().is_empty() {
         Vec::new()
     } else {
-        text.split(',').map(|item| item.trim().to_string()).collect()
+        text.split(',')
+            .map(|item| item.trim().to_string())
+            .collect()
     }
 }
 

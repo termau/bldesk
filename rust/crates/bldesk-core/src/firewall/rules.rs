@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::firewall::diff::describe_firewall_rule;
-use crate::firewall::mpanel::{parse_ipv4_octets, read_netmask, split_mpanel_list, NetmaskKind, MPANEL_KEYS};
+use crate::firewall::mpanel::{
+    MPANEL_KEYS, NetmaskKind, parse_ipv4_octets, read_netmask, split_mpanel_list,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -194,7 +196,9 @@ pub fn rules_allowed(saved: usize) -> usize {
 /// What to say when `saved` rules leave no room for another.
 pub fn rule_limit_note(saved: usize) -> String {
     if saved > MAX_RULES {
-        format!("{RULE_LIMIT_NOTE} This server has {saved}, so its rules can be kept, edited or removed but not added to.")
+        format!(
+            "{RULE_LIMIT_NOTE} This server has {saved}, so its rules can be kept, edited or removed but not added to."
+        )
     } else {
         RULE_LIMIT_NOTE.to_string()
     }
@@ -343,7 +347,9 @@ fn read_mpanel_rule(r: &Map<String, Value>, at: &str) -> Result<FirewallRule, St
         .get("protocol")
         .and_then(Value::as_str)
         .and_then(RuleProtocol::parse_insensitive)
-        .ok_or_else(|| format!("{at}: \"protocol\" must be \"ALL\", \"ICMP\", \"TCP\" or \"UDP\"."))?;
+        .ok_or_else(|| {
+            format!("{at}: \"protocol\" must be \"ALL\", \"ICMP\", \"TCP\" or \"UDP\".")
+        })?;
 
     let items = |key: &str| -> Result<Vec<String>, String> {
         match r.get(key) {
@@ -411,11 +417,7 @@ fn read_mpanel_rule(r: &Map<String, Value>, at: &str) -> Result<FirewallRule, St
                     s.chars().count()
                 ));
             }
-            if s.is_empty() {
-                None
-            } else {
-                Some(s.clone())
-            }
+            if s.is_empty() { None } else { Some(s.clone()) }
         }
         Some(_) => return Err(format!("{at}: \"description\" must be text.")),
     };
@@ -438,7 +440,9 @@ pub fn read_imported_rules<K: FirewallRuleLike>(
     kept: &[K],
 ) -> Result<Vec<FirewallRule>, String> {
     let Some(arr) = parsed.as_array() else {
-        return Err("Firewall rules configuration must be a JSON array of rule objects.".to_string());
+        return Err(
+            "Firewall rules configuration must be a JSON array of rule objects.".to_string(),
+        );
     };
     if arr.len() > rules_allowed(saved) {
         return Err(format!(
@@ -661,8 +665,9 @@ pub fn read_template_rules(raw: &Value) -> Result<Vec<TemplateRule>, String> {
             .ok_or_else(|| format!("{at}: source_addresses must be a list of addresses."))?;
         let destination_addresses = match r.get("destination_addresses") {
             None | Some(Value::Null) => Vec::new(),
-            Some(v) => as_string_vec(v)
-                .ok_or_else(|| format!("{at}: destination_addresses must be a list of addresses."))?,
+            Some(v) => as_string_vec(v).ok_or_else(|| {
+                format!("{at}: destination_addresses must be a list of addresses.")
+            })?,
         };
         let destination_ports = match r.get("destination_ports") {
             None | Some(Value::Null) => None,

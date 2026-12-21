@@ -32,36 +32,99 @@ pub const RAW_HELP_PAGES: &[(&str, &str)] = &[
     ("account", include_str!("../../../../docs/help/account.md")),
     ("backups", include_str!("../../../../docs/help/backups.md")),
     ("billing", include_str!("../../../../docs/help/billing.md")),
-    ("confirm-and-history", include_str!("../../../../docs/help/confirm-and-history.md")),
-    ("deep-links", include_str!("../../../../docs/help/deep-links.md")),
+    (
+        "confirm-and-history",
+        include_str!("../../../../docs/help/confirm-and-history.md"),
+    ),
+    (
+        "deep-links",
+        include_str!("../../../../docs/help/deep-links.md"),
+    ),
     ("dns", include_str!("../../../../docs/help/dns.md")),
-    ("firewall", include_str!("../../../../docs/help/firewall.md")),
-    ("getting-started", include_str!("../../../../docs/help/getting-started.md")),
+    (
+        "firewall",
+        include_str!("../../../../docs/help/firewall.md"),
+    ),
+    (
+        "getting-started",
+        include_str!("../../../../docs/help/getting-started.md"),
+    ),
     ("heatmap", include_str!("../../../../docs/help/heatmap.md")),
     ("help", include_str!("../../../../docs/help/help.md")),
     ("history", include_str!("../../../../docs/help/history.md")),
     ("keys", include_str!("../../../../docs/help/keys.md")),
-    ("loadbalancers", include_str!("../../../../docs/help/loadbalancers.md")),
+    (
+        "loadbalancers",
+        include_str!("../../../../docs/help/loadbalancers.md"),
+    ),
     ("map", include_str!("../../../../docs/help/map.md")),
     ("palette", include_str!("../../../../docs/help/palette.md")),
-    ("server-backups", include_str!("../../../../docs/help/server-backups.md")),
-    ("server-cancel", include_str!("../../../../docs/help/server-cancel.md")),
-    ("server-change-plan", include_str!("../../../../docs/help/server-change-plan.md")),
-    ("server-cloud-init", include_str!("../../../../docs/help/server-cloud-init.md")),
-    ("server-firewall", include_str!("../../../../docs/help/server-firewall.md")),
-    ("server-network", include_str!("../../../../docs/help/server-network.md")),
-    ("server-overview", include_str!("../../../../docs/help/server-overview.md")),
-    ("server-recovery", include_str!("../../../../docs/help/server-recovery.md")),
-    ("server-remote-access", include_str!("../../../../docs/help/server-remote-access.md")),
-    ("server-settings", include_str!("../../../../docs/help/server-settings.md")),
-    ("server-usage", include_str!("../../../../docs/help/server-usage.md")),
+    (
+        "server-backups",
+        include_str!("../../../../docs/help/server-backups.md"),
+    ),
+    (
+        "server-cancel",
+        include_str!("../../../../docs/help/server-cancel.md"),
+    ),
+    (
+        "server-change-plan",
+        include_str!("../../../../docs/help/server-change-plan.md"),
+    ),
+    (
+        "server-cloud-init",
+        include_str!("../../../../docs/help/server-cloud-init.md"),
+    ),
+    (
+        "server-firewall",
+        include_str!("../../../../docs/help/server-firewall.md"),
+    ),
+    (
+        "server-network",
+        include_str!("../../../../docs/help/server-network.md"),
+    ),
+    (
+        "server-overview",
+        include_str!("../../../../docs/help/server-overview.md"),
+    ),
+    (
+        "server-recovery",
+        include_str!("../../../../docs/help/server-recovery.md"),
+    ),
+    (
+        "server-remote-access",
+        include_str!("../../../../docs/help/server-remote-access.md"),
+    ),
+    (
+        "server-settings",
+        include_str!("../../../../docs/help/server-settings.md"),
+    ),
+    (
+        "server-usage",
+        include_str!("../../../../docs/help/server-usage.md"),
+    ),
     ("servers", include_str!("../../../../docs/help/servers.md")),
-    ("settings", include_str!("../../../../docs/help/settings.md")),
-    ("shortcuts", include_str!("../../../../docs/help/shortcuts.md")),
-    ("templates", include_str!("../../../../docs/help/templates.md")),
-    ("terminal", include_str!("../../../../docs/help/terminal.md")),
+    (
+        "settings",
+        include_str!("../../../../docs/help/settings.md"),
+    ),
+    (
+        "shortcuts",
+        include_str!("../../../../docs/help/shortcuts.md"),
+    ),
+    (
+        "templates",
+        include_str!("../../../../docs/help/templates.md"),
+    ),
+    (
+        "terminal",
+        include_str!("../../../../docs/help/terminal.md"),
+    ),
     ("tray", include_str!("../../../../docs/help/tray.md")),
-    ("troubleshooting", include_str!("../../../../docs/help/troubleshooting.md")),
+    (
+        "troubleshooting",
+        include_str!("../../../../docs/help/troubleshooting.md"),
+    ),
     ("vpcs", include_str!("../../../../docs/help/vpcs.md")),
 ];
 
@@ -114,7 +177,9 @@ pub struct HelpLinkTarget {
 
 /// Splits YAML front matter (`--- ... ---`) from the Markdown body.
 pub fn strip_front_matter(raw: &str) -> Result<(&str, &str), String> {
-    let normalized = raw.strip_prefix("---\r\n").or_else(|| raw.strip_prefix("---\n"));
+    let normalized = raw
+        .strip_prefix("---\r\n")
+        .or_else(|| raw.strip_prefix("---\n"));
     let Some(rest) = normalized else {
         return Err("Help front matter missing".to_owned());
     };
@@ -169,11 +234,7 @@ pub fn extract_headings(body: &str) -> Vec<HelpHeading> {
             let base = help_heading_id(&text);
             let n = counts.entry(base.clone()).or_insert(0);
             *n += 1;
-            let id = if *n > 1 {
-                format!("{base}-{n}")
-            } else {
-                base
-            };
+            let id = if *n > 1 { format!("{base}-{n}") } else { base };
             out.push(HelpHeading {
                 id,
                 text,
@@ -187,8 +248,8 @@ pub fn extract_headings(body: &str) -> Vec<HelpHeading> {
 /// Parses a single help Markdown document.
 pub fn parse_help_page(slug: &str, raw: &str) -> Result<HelpPage, String> {
     let (front, body_raw) = strip_front_matter(raw)?;
-    let meta: FrontMatter =
-        serde_yaml_rust2::from_str(front).map_err(|e| format!("Invalid front matter in {slug}: {e}"))?;
+    let meta: FrontMatter = serde_yaml_rust2::from_str(front)
+        .map_err(|e| format!("Invalid front matter in {slug}: {e}"))?;
     if meta.title.trim().is_empty() || meta.summary.trim().is_empty() || meta.keywords.is_empty() {
         return Err(format!("Incomplete front matter in {slug}"));
     }
@@ -285,7 +346,11 @@ pub fn search_help(query: &str) -> Vec<HelpHit> {
             let heading = page
                 .headings
                 .iter()
-                .find(|h| words.iter().all(|w| h.text.to_ascii_lowercase().contains(w)))
+                .find(|h| {
+                    words
+                        .iter()
+                        .all(|w| h.text.to_ascii_lowercase().contains(w))
+                })
                 .map(|h| h.id.clone());
 
             let score: u32 = words
@@ -327,7 +392,11 @@ pub fn search_help(query: &str) -> Vec<HelpHit> {
         })
         .collect();
 
-    hits.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.page.title.cmp(&b.page.title)));
+    hits.sort_by(|a, b| {
+        b.score
+            .cmp(&a.score)
+            .then_with(|| a.page.title.cmp(&b.page.title))
+    });
     hits
 }
 
@@ -357,7 +426,8 @@ pub struct HelpAnswer {
 
 /// Detects accidental tokens, hashes, or private-key blocks before sending text to the help API.
 pub fn looks_like_secret(value: &str) -> bool {
-    if value.contains("-----BEGIN ") && (value.contains("PRIVATE KEY") || value.contains("OPENSSH")) {
+    if value.contains("-----BEGIN ") && (value.contains("PRIVATE KEY") || value.contains("OPENSSH"))
+    {
         return true;
     }
     value.split_whitespace().any(|word| {
@@ -543,7 +613,11 @@ mod tests {
             assert!(!page.title.is_empty());
             assert!(!page.summary.is_empty());
             assert!(!page.keywords.is_empty());
-            assert!(!page.body.starts_with("---"), "front matter not stripped on {}", page.slug);
+            assert!(
+                !page.body.starts_with("---"),
+                "front matter not stripped on {}",
+                page.slug
+            );
         }
     }
 
@@ -558,14 +632,29 @@ mod tests {
     #[test]
     fn secret_filter_and_article_url_allow_list() {
         assert!(looks_like_secret("-----BEGIN OPENSSH PRIVATE KEY-----"));
-        assert!(looks_like_secret("my token is abcdef0123456789abcdef0123456789abcd"));
+        assert!(looks_like_secret(
+            "my token is abcdef0123456789abcdef0123456789abcd"
+        ));
         assert!(!looks_like_secret("how do I add an IPv4 firewall rule"));
-        assert_eq!(validate_help_question("abcdef0123456789abcdef0123456789abcd"), Err(SECRET_NOT_SENT.into()));
+        assert_eq!(
+            validate_help_question("abcdef0123456789abcdef0123456789abcd"),
+            Err(SECRET_NOT_SENT.into())
+        );
 
-        assert!(is_help_article_url("https://support.binarylane.com.au/support/solutions/articles/1"));
-        assert!(is_help_article_url("https://api.binarylane.com.au/reference/"));
-        assert!(!is_help_article_url("http://support.binarylane.com.au/support/solutions/articles/1"));
-        assert!(!is_help_article_url("https://user@support.binarylane.com.au/support/solutions/1"));
-        assert!(!is_help_article_url("https://evil.example/support/solutions/1"));
+        assert!(is_help_article_url(
+            "https://support.binarylane.com.au/support/solutions/articles/1"
+        ));
+        assert!(is_help_article_url(
+            "https://api.binarylane.com.au/reference/"
+        ));
+        assert!(!is_help_article_url(
+            "http://support.binarylane.com.au/support/solutions/articles/1"
+        ));
+        assert!(!is_help_article_url(
+            "https://user@support.binarylane.com.au/support/solutions/1"
+        ));
+        assert!(!is_help_article_url(
+            "https://evil.example/support/solutions/1"
+        ));
     }
 }

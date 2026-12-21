@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::firewall::draft::{join_list, split_list};
 use crate::firewall::matrix::NetworkV4;
-use crate::firewall::rules::{is_ipv4_or_range, RuleAction, RuleProtocol, ANY_ADDRESS};
+use crate::firewall::rules::{ANY_ADDRESS, RuleAction, RuleProtocol, is_ipv4_or_range};
 
 /// What is read of a server: its name, to label it, and its networks, for its addresses.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,12 +162,7 @@ pub fn address_choices_for(server: Option<&PickServer>, servers: &[PickServer]) 
     let others_all: Vec<String> = others
         .iter()
         .enumerate()
-        .flat_map(|(i, _)| {
-            each_public[i]
-                .iter()
-                .chain(each_private[i].iter())
-                .cloned()
-        })
+        .flat_map(|(i, _)| each_public[i].iter().chain(each_private[i].iter()).cloned())
         .collect();
     add(
         "others-all".to_string(),
@@ -224,11 +219,7 @@ pub fn address_choices_for(server: Option<&PickServer>, servers: &[PickServer]) 
         own_all.clone(),
     );
     for a in own_all {
-        add(
-            format!("this-{a}"),
-            format!("Server Address: {a}"),
-            vec![a],
-        );
+        add(format!("this-{a}"), format!("Server Address: {a}"), vec![a]);
     }
 
     choices

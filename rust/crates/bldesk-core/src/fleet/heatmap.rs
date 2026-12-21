@@ -387,17 +387,33 @@ pub fn build_heatmap_rows(
                     cpu,
                     ram,
                     disk,
-                    net_in: rate_cell(avg.network_incoming_kbps, max_net_in, RATE_FLOOR_KBPS.net_in),
-                    net_out: rate_cell(avg.network_outgoing_kbps, max_net_out, RATE_FLOOR_KBPS.net_out),
+                    net_in: rate_cell(
+                        avg.network_incoming_kbps,
+                        max_net_in,
+                        RATE_FLOOR_KBPS.net_in,
+                    ),
+                    net_out: rate_cell(
+                        avg.network_outgoing_kbps,
+                        max_net_out,
+                        RATE_FLOOR_KBPS.net_out,
+                    ),
                     io_read: rate_cell(avg.storage_read_kbps, max_io_read, RATE_FLOOR_KBPS.io_read),
-                    io_write: rate_cell(avg.storage_write_kbps, max_io_write, RATE_FLOOR_KBPS.io_write),
+                    io_write: rate_cell(
+                        avg.storage_write_kbps,
+                        max_io_write,
+                        RATE_FLOOR_KBPS.io_write,
+                    ),
                 },
             }
         })
         .collect()
 }
 
-pub fn sort_heatmap_rows(rows: &[HeatmapRow], sort: HeatmapSort, ascending: bool) -> Vec<HeatmapRow> {
+pub fn sort_heatmap_rows(
+    rows: &[HeatmapRow],
+    sort: HeatmapSort,
+    ascending: bool,
+) -> Vec<HeatmapRow> {
     let mut out = rows.to_vec();
     out.sort_by(|a, b| {
         let ord = match sort {
@@ -427,11 +443,7 @@ pub fn sort_heatmap_rows(rows: &[HeatmapRow], sort: HeatmapSort, ascending: bool
                 }
             }
         };
-        if ascending {
-            ord
-        } else {
-            ord.reverse()
-        }
+        if ascending { ord } else { ord.reverse() }
     });
     out
 }

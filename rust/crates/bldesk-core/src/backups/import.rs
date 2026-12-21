@@ -5,8 +5,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::backups::slots::{
-    available_backup_slots, free_backup_slots, parse_iso8601_ms, replaceable_backups,
-    BackupRetention, BackupSlot, ExistingBackup,
+    BackupRetention, BackupSlot, ExistingBackup, available_backup_slots, free_backup_slots,
+    parse_iso8601_ms, replaceable_backups,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -32,11 +32,9 @@ impl ImportStrategy {
 pub const IMPORT_TEMPORARY_TERMS: &str =
     "Temporary images are kept for up to 48 hours, or up to seven days for an uploaded .iso image.";
 
-pub const IMPORT_UNKNOWN_OUTCOME: &str =
-    "No usable response was received from BinaryLane. The import may or may not have started. Check Backups and server actions before trying again.";
+pub const IMPORT_UNKNOWN_OUTCOME: &str = "No usable response was received from BinaryLane. The import may or may not have started. Check Backups and server actions before trying again.";
 
-pub const IMPORT_NO_ACTION: &str =
-    "BinaryLane accepted the import request but returned no action to follow. Check Backups and server actions before trying again.";
+pub const IMPORT_NO_ACTION: &str = "BinaryLane accepted the import request but returned no action to follow. Check Backups and server actions before trying again.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImportDraft {
@@ -82,9 +80,7 @@ pub fn import_source(value: &str) -> Result<ParsedImportUrl, String> {
         return Err(err());
     }
     // Split authority from path/query/fragment.
-    let auth_end = rest
-        .find(['/', '?', '#'])
-        .unwrap_or(rest.len());
+    let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..auth_end];
     let tail = &rest[auth_end..];
     if authority.is_empty() {
@@ -186,9 +182,16 @@ pub fn import_source_summary(value: &str) -> Result<String, String> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportSubmission<T> {
-    Queued { action: T },
-    Unknown { detail: String },
-    Failed { message: String, status: Option<u16> },
+    Queued {
+        action: T,
+    },
+    Unknown {
+        detail: String,
+    },
+    Failed {
+        message: String,
+        status: Option<u16>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

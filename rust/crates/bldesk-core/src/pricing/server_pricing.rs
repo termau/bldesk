@@ -89,7 +89,9 @@ pub fn image_surcharge(image: Option<&ImageLike>, memory_mb: u64, vcpus: u64) ->
     if let Some(per_mb) = s.surcharge_per_memory_megabyte
         && per_mb != 0.0
     {
-        let cap = s.surcharge_per_memory_max_megabytes.unwrap_or(memory_mb as f64);
+        let cap = s
+            .surcharge_per_memory_max_megabytes
+            .unwrap_or(memory_mb as f64);
         total += (memory_mb as f64).min(cap) * per_mb;
     }
     if let Some(per_vcpu) = s.surcharge_per_vcpu
@@ -174,7 +176,10 @@ pub fn plan_unavailable_reason(
             .unwrap_or("This image");
         return Some(PlanBlock {
             kind: PlanBlockKind::Memory,
-            message: format!("{dist} needs at least {} GB memory.", min_mem as f64 / 1024.0),
+            message: format!(
+                "{dist} needs at least {} GB memory.",
+                min_mem as f64 / 1024.0
+            ),
         });
     }
     let disk_cap = size
@@ -401,7 +406,8 @@ pub fn configured_cost(i: &ConfiguredCostInput<'_>) -> Option<ConfiguredCost> {
             .unwrap_or(0.0);
 
     let licences = i.licences_monthly;
-    let total = plan + memory + disk + surcharge + addresses + backups + offsite + transfer + licences;
+    let total =
+        plan + memory + disk + surcharge + addresses + backups + offsite + transfer + licences;
 
     Some(ConfiguredCost {
         plan,
@@ -445,7 +451,10 @@ pub struct BilledServer {
 
 /// What a server bills each month, before tax, from what it is set up with now.
 /// `None` when the server has no plan (or its plan has no price).
-pub fn current_monthly_cost(server: &BilledServer, licences_monthly: f64) -> Option<ConfiguredCost> {
+pub fn current_monthly_cost(
+    server: &BilledServer,
+    licences_monthly: f64,
+) -> Option<ConfiguredCost> {
     let size = server.size.as_ref()?;
     let current = server.selected_size_options.as_ref();
     let public_ips = server.public_v4_count.unwrap_or(0);
@@ -636,9 +645,7 @@ pub fn compare_version_names(a: &str, b: &str) -> std::cmp::Ordering {
         let mut end = start;
         while end < bytes.len() {
             if bytes[end].is_ascii_digit()
-                || (bytes[end] == b'.'
-                    && end + 1 < bytes.len()
-                    && bytes[end + 1].is_ascii_digit())
+                || (bytes[end] == b'.' && end + 1 < bytes.len() && bytes[end + 1].is_ascii_digit())
             {
                 end += 1;
             } else {
@@ -660,7 +667,13 @@ pub fn compare_version_names(a: &str, b: &str) -> std::cmp::Ordering {
             return db.cmp(&da);
         }
     }
-    let lts = |s: &str| if s.to_ascii_lowercase().contains("lts") { 0 } else { 1 };
+    let lts = |s: &str| {
+        if s.to_ascii_lowercase().contains("lts") {
+            0
+        } else {
+            1
+        }
+    };
     let lo = lts(a).cmp(&lts(b));
     if lo != std::cmp::Ordering::Equal {
         return lo;

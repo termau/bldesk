@@ -230,14 +230,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             &mut layer,
         ),
         SpikeTab::Matrix => fleet_matrix::view(s, |app| &app.matrix, |app| &mut app.matrix, &k),
-        SpikeTab::Map => network_map::view(
-            s,
-            |app| &app.map,
-            |app| &mut app.map,
-            &k,
-            s.dark,
-            map_vp,
-        ),
+        SpikeTab::Map => {
+            network_map::view(s, |app| &app.map, |app| &mut app.map, &k, s.dark, map_vp)
+        }
         SpikeTab::Charts => usage_charts::view(s, |app| &app.charts, |app| &mut app.charts, &k),
         SpikeTab::Help => help_view::view(s, |app| &app.help, |app| &mut app.help, &k),
     };
@@ -331,7 +326,11 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                     .pt(8.0)
                     .gap(2.0)
                     .border_sides([1.0, 0.0, 0.0, 0.0], c.border_muted)
-                    .child(text("Fictional fixtures").font(k.ty.small).color(c.text_faint))
+                    .child(
+                        text("Fictional fixtures")
+                            .font(k.ty.small)
+                            .color(c.text_faint),
+                    )
                     .child(text("Ctrl +/−/0 zoom").font(k.ty.mono).color(c.text_faint)),
             );
         col()
@@ -619,7 +618,11 @@ mod tests {
         rt.update(|s, _| s.tab = SpikeTab::Map);
         rt.frame(0.0);
         let before_scale = rt.state.map.zoom.scale();
-        rt.update(|s, tx| s.map.zoom.zoom_at((before_scale * 1.4).min(3.0), [400.0, 300.0], tx));
+        rt.update(|s, tx| {
+            s.map
+                .zoom
+                .zoom_at((before_scale * 1.4).min(3.0), [400.0, 300.0], tx)
+        });
         rt.frame(1.0 / 60.0);
         assert!(rt.state.map.zoom.scale() > before_scale);
         assert!(has_key(&rt, "map-detail-panel"));

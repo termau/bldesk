@@ -28,7 +28,12 @@ pub fn build_demo_stream() -> String {
             3 => "nginx[981]: upstream healthcheck 200 OK (1.8ms)",
             _ => "journald: rotated runtime log segment cleanly",
         };
-        let _ = write!(out, "\x1b[90m2026-12-21T09:{:02}:{:02}Z\x1b[0m {level} {msg}\r\n", i / 60, i % 60);
+        let _ = write!(
+            out,
+            "\x1b[90m2026-12-21T09:{:02}:{:02}Z\x1b[0m {level} {msg}\r\n",
+            i / 60,
+            i % 60
+        );
     }
 
     // Current visible screen content:
@@ -99,7 +104,9 @@ pub fn build_demo_stream() -> String {
     // 7. Simulated shell output + prompt
     out.push_str("\x1b[1;32mops@web-01\x1b[0m:\x1b[1;34m~/bldesk\x1b[0m$ systemctl status sshd --no-pager\r\n");
     out.push_str("● sshd.service - OpenBSD Secure Shell server (firewall port 22 allowed)\r\n");
-    out.push_str("     Active: \x1b[1;32mactive (running)\x1b[0m since Mon 2026-12-21 08:12:04 UTC\r\n");
+    out.push_str(
+        "     Active: \x1b[1;32mactive (running)\x1b[0m since Mon 2026-12-21 08:12:04 UTC\r\n",
+    );
     out.push_str("     Memory: 6.4M  │  Status: listening on 203.0.113.10:22\r\n");
     out.push_str("\x1b[1;32mops@web-01\x1b[0m:\x1b[1;34m~/bldesk\x1b[0m$ ");
 

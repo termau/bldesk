@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::deeplink::{SERVER_SUB_TABS, TOP_TABS};
 use crate::help::{HelpHit, INITIAL_HELP_LIMIT, search_help_limited};
 use crate::ssh::validate_ssh_target;
-use crate::tags::{ServerGroup, TagMap, TargetMatch, TargetServer, expand_group_refs, match_servers};
+use crate::tags::{
+    ServerGroup, TagMap, TargetMatch, TargetServer, expand_group_refs, match_servers,
+};
 
 /// Canonical command palette verbs (all 16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -77,22 +79,102 @@ pub struct VerbSpec {
 
 /// All 16 supported verbs, matching `VERB_SPECS` in `commands.ts`.
 pub const VERB_SPECS: &[VerbSpec] = &[
-    VerbSpec { verb: Verb::Reboot, usage: "restart <servers>", summary: "Reboot running servers", mutates: true },
-    VerbSpec { verb: Verb::Shutdown, usage: "shutdown <servers>", summary: "Graceful shutdown (ACPI)", mutates: true },
-    VerbSpec { verb: Verb::Poweroff, usage: "poweroff <servers>", summary: "Hard power off", mutates: true },
-    VerbSpec { verb: Verb::Start, usage: "start <servers>", summary: "Power on stopped servers", mutates: true },
-    VerbSpec { verb: Verb::Cycle, usage: "cycle <servers>", summary: "Hard power cycle", mutates: true },
-    VerbSpec { verb: Verb::Backup, usage: "backup <servers> [\"label\"]", summary: "Take a temporary backup", mutates: true },
-    VerbSpec { verb: Verb::Dns, usage: "dns add <TYPE> <fqdn> <value> [priority]", summary: "Add a DNS record to a hosted zone", mutates: true },
-    VerbSpec { verb: Verb::Tag, usage: "tag add|remove <name> <servers>", summary: "Tag servers locally; @name then targets them anywhere", mutates: false },
-    VerbSpec { verb: Verb::Create, usage: "create <hostname> from <template>", summary: "New server from a template (opens the create form prefilled)", mutates: true },
-    VerbSpec { verb: Verb::Ssh, usage: "ssh <server|ip> [--native]", summary: "Open SSH as root; --native forces the OS terminal", mutates: false },
-    VerbSpec { verb: Verb::Console, usage: "console <server>", summary: "Open the rescue console", mutates: false },
-    VerbSpec { verb: Verb::Open, usage: "open <server> [subtab]", summary: "Open a server (overview, network, firewall…)", mutates: false },
-    VerbSpec { verb: Verb::Link, usage: "link <server> [subtab]", summary: "Copy a bldesk-rune:// link", mutates: false },
-    VerbSpec { verb: Verb::Go, usage: "go <tab>", summary: "Jump to a tab (servers, dns, firewall…)", mutates: false },
-    VerbSpec { verb: Verb::Help, usage: "help [words]", summary: "Show commands or search BLDesk help", mutates: false },
-    VerbSpec { verb: Verb::Ask, usage: "ask <question>", summary: "Ask BinaryLane using published articles", mutates: false },
+    VerbSpec {
+        verb: Verb::Reboot,
+        usage: "restart <servers>",
+        summary: "Reboot running servers",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Shutdown,
+        usage: "shutdown <servers>",
+        summary: "Graceful shutdown (ACPI)",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Poweroff,
+        usage: "poweroff <servers>",
+        summary: "Hard power off",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Start,
+        usage: "start <servers>",
+        summary: "Power on stopped servers",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Cycle,
+        usage: "cycle <servers>",
+        summary: "Hard power cycle",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Backup,
+        usage: "backup <servers> [\"label\"]",
+        summary: "Take a temporary backup",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Dns,
+        usage: "dns add <TYPE> <fqdn> <value> [priority]",
+        summary: "Add a DNS record to a hosted zone",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Tag,
+        usage: "tag add|remove <name> <servers>",
+        summary: "Tag servers locally; @name then targets them anywhere",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Create,
+        usage: "create <hostname> from <template>",
+        summary: "New server from a template (opens the create form prefilled)",
+        mutates: true,
+    },
+    VerbSpec {
+        verb: Verb::Ssh,
+        usage: "ssh <server|ip> [--native]",
+        summary: "Open SSH as root; --native forces the OS terminal",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Console,
+        usage: "console <server>",
+        summary: "Open the rescue console",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Open,
+        usage: "open <server> [subtab]",
+        summary: "Open a server (overview, network, firewall…)",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Link,
+        usage: "link <server> [subtab]",
+        summary: "Copy a bldesk-rune:// link",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Go,
+        usage: "go <tab>",
+        summary: "Jump to a tab (servers, dns, firewall…)",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Help,
+        usage: "help [words]",
+        summary: "Show commands or search BLDesk help",
+        mutates: false,
+    },
+    VerbSpec {
+        verb: Verb::Ask,
+        usage: "ask <question>",
+        summary: "Ask BinaryLane using published articles",
+        mutates: false,
+    },
 ];
 
 const VERB_ALIASES: &[(&str, Verb)] = &[
@@ -178,7 +260,10 @@ pub fn tokenise(input: &str) -> Vec<String> {
 
 /// Detects the canonical verb at the start of `input`, or `None` for plain search.
 pub fn detect_verb(input: &str) -> Option<Verb> {
-    let head = tokenise(input.trim_start()).into_iter().next()?.to_ascii_lowercase();
+    let head = tokenise(input.trim_start())
+        .into_iter()
+        .next()?
+        .to_ascii_lowercase();
     resolve_alias(&head)
 }
 
@@ -215,19 +300,59 @@ pub enum TagOp {
 /// Parsed command palette input.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ParsedCommand {
-    Power { verb: PowerVerb, targets: String },
-    Backup { targets: String, label: Option<String> },
-    Ssh { target: String, native: bool },
-    Console { target: String },
-    Open { target: String, sub_tab: Option<String>, console: bool },
-    Link { target: String, sub_tab: Option<String> },
-    Go { tab: String },
-    DnsAdd { record_type: String, fqdn: String, value: String, priority: Option<u16> },
-    Tag { op: TagOp, tag: String, targets: String },
-    Create { hostname: String, template: String },
-    Help { query: Option<String> },
-    Ask { query: String },
-    Incomplete { verb: Verb, usage: &'static str, problem: Option<String> },
+    Power {
+        verb: PowerVerb,
+        targets: String,
+    },
+    Backup {
+        targets: String,
+        label: Option<String>,
+    },
+    Ssh {
+        target: String,
+        native: bool,
+    },
+    Console {
+        target: String,
+    },
+    Open {
+        target: String,
+        sub_tab: Option<String>,
+        console: bool,
+    },
+    Link {
+        target: String,
+        sub_tab: Option<String>,
+    },
+    Go {
+        tab: String,
+    },
+    DnsAdd {
+        record_type: String,
+        fqdn: String,
+        value: String,
+        priority: Option<u16>,
+    },
+    Tag {
+        op: TagOp,
+        tag: String,
+        targets: String,
+    },
+    Create {
+        hostname: String,
+        template: String,
+    },
+    Help {
+        query: Option<String>,
+    },
+    Ask {
+        query: String,
+    },
+    Incomplete {
+        verb: Verb,
+        usage: &'static str,
+        problem: Option<String>,
+    },
 }
 
 /// Parses a verb-first palette line into a [`ParsedCommand`].
@@ -237,7 +362,11 @@ pub fn parse_command(input: &str) -> Option<ParsedCommand> {
     let verb = resolve_alias(&head)?;
     let args = &tokens[1..];
     let usage = spec_for(verb).usage;
-    let incomplete = |problem: Option<String>| ParsedCommand::Incomplete { verb, usage, problem };
+    let incomplete = |problem: Option<String>| ParsedCommand::Incomplete {
+        verb,
+        usage,
+        problem,
+    };
 
     Some(match verb {
         Verb::Reboot | Verb::Shutdown | Verb::Poweroff | Verb::Start | Verb::Cycle => {
@@ -272,7 +401,8 @@ pub fn parse_command(input: &str) -> Option<ParsedCommand> {
             if args.is_empty() {
                 return Some(incomplete(None));
             }
-            if args[0] == "--native" || args.len() > 2 || (args.len() == 2 && args[1] != "--native") {
+            if args[0] == "--native" || args.len() > 2 || (args.len() == 2 && args[1] != "--native")
+            {
                 return Some(incomplete(Some("Use ssh <server> [--native]".to_owned())));
             }
             ParsedCommand::Ssh {
@@ -357,8 +487,7 @@ pub fn parse_command(input: &str) -> Option<ParsedCommand> {
             if !args.first().is_some_and(|a| a.eq_ignore_ascii_case("add")) {
                 return Some(incomplete(None));
             }
-            let (Some(raw_type), Some(fqdn), Some(value)) =
-                (args.get(1), args.get(2), args.get(3))
+            let (Some(raw_type), Some(fqdn), Some(value)) = (args.get(1), args.get(2), args.get(3))
             else {
                 return Some(incomplete(None));
             };
@@ -634,11 +763,41 @@ mod tests {
     #[test]
     fn parses_all_16_verbs_and_aliases() {
         assert_eq!(VERB_SPECS.len(), 16);
-        assert!(matches!(parse_command("restart web-1"), Some(ParsedCommand::Power { verb: PowerVerb::Reboot, .. })));
-        assert!(matches!(parse_command("stop web-1"), Some(ParsedCommand::Power { verb: PowerVerb::Shutdown, .. })));
-        assert!(matches!(parse_command("kill web-1"), Some(ParsedCommand::Power { verb: PowerVerb::Poweroff, .. })));
-        assert!(matches!(parse_command("boot web-1"), Some(ParsedCommand::Power { verb: PowerVerb::Start, .. })));
-        assert!(matches!(parse_command("powercycle web-1"), Some(ParsedCommand::Power { verb: PowerVerb::Cycle, .. })));
+        assert!(matches!(
+            parse_command("restart web-1"),
+            Some(ParsedCommand::Power {
+                verb: PowerVerb::Reboot,
+                ..
+            })
+        ));
+        assert!(matches!(
+            parse_command("stop web-1"),
+            Some(ParsedCommand::Power {
+                verb: PowerVerb::Shutdown,
+                ..
+            })
+        ));
+        assert!(matches!(
+            parse_command("kill web-1"),
+            Some(ParsedCommand::Power {
+                verb: PowerVerb::Poweroff,
+                ..
+            })
+        ));
+        assert!(matches!(
+            parse_command("boot web-1"),
+            Some(ParsedCommand::Power {
+                verb: PowerVerb::Start,
+                ..
+            })
+        ));
+        assert!(matches!(
+            parse_command("powercycle web-1"),
+            Some(ParsedCommand::Power {
+                verb: PowerVerb::Cycle,
+                ..
+            })
+        ));
         assert_eq!(
             parse_command("backup web-1 \"pre upgrade\""),
             Some(ParsedCommand::Backup {
@@ -648,19 +807,38 @@ mod tests {
         );
         assert_eq!(
             parse_command("ssh web --native"),
-            Some(ParsedCommand::Ssh { target: "web".into(), native: true })
+            Some(ParsedCommand::Ssh {
+                target: "web".into(),
+                native: true
+            })
         );
-        assert!(matches!(parse_command("ssh web --wrong"), Some(ParsedCommand::Incomplete { .. })));
-        assert!(matches!(parse_command("console #42"), Some(ParsedCommand::Console { .. })));
+        assert!(matches!(
+            parse_command("ssh web --wrong"),
+            Some(ParsedCommand::Incomplete { .. })
+        ));
+        assert!(matches!(
+            parse_command("console #42"),
+            Some(ParsedCommand::Console { .. })
+        ));
         assert_eq!(
             parse_command("open jumpbox net"),
-            Some(ParsedCommand::Open { target: "jumpbox".into(), sub_tab: Some("network".into()), console: false })
+            Some(ParsedCommand::Open {
+                target: "jumpbox".into(),
+                sub_tab: Some("network".into()),
+                console: false
+            })
         );
         assert_eq!(
             parse_command("link jumpbox fw"),
-            Some(ParsedCommand::Link { target: "jumpbox".into(), sub_tab: Some("firewall".into()) })
+            Some(ParsedCommand::Link {
+                target: "jumpbox".into(),
+                sub_tab: Some("firewall".into())
+            })
         );
-        assert_eq!(parse_command("go domains"), Some(ParsedCommand::Go { tab: "dns".into() }));
+        assert_eq!(
+            parse_command("go domains"),
+            Some(ParsedCommand::Go { tab: "dns".into() })
+        );
         assert_eq!(
             parse_command("dns add MX example.com mail.example.com 10"),
             Some(ParsedCommand::DnsAdd {
@@ -670,17 +848,37 @@ mod tests {
                 priority: Some(10),
             })
         );
-        assert!(matches!(parse_command("dns add SRV example.com x"), Some(ParsedCommand::Incomplete { .. })));
+        assert!(matches!(
+            parse_command("dns add SRV example.com x"),
+            Some(ParsedCommand::Incomplete { .. })
+        ));
         assert_eq!(
             parse_command("tag add @prod web-*"),
-            Some(ParsedCommand::Tag { op: TagOp::Add, tag: "prod".into(), targets: "web-*".into() })
+            Some(ParsedCommand::Tag {
+                op: TagOp::Add,
+                tag: "prod".into(),
+                targets: "web-*".into()
+            })
         );
         assert_eq!(
             parse_command("create web-01 from \"Docker host\""),
-            Some(ParsedCommand::Create { hostname: "web-01".into(), template: "Docker host".into() })
+            Some(ParsedCommand::Create {
+                hostname: "web-01".into(),
+                template: "Docker host".into()
+            })
         );
-        assert_eq!(parse_command("? firewall"), Some(ParsedCommand::Help { query: Some("firewall".into()) }));
-        assert_eq!(parse_command("ask how do backups work"), Some(ParsedCommand::Ask { query: "how do backups work".into() }));
+        assert_eq!(
+            parse_command("? firewall"),
+            Some(ParsedCommand::Help {
+                query: Some("firewall".into())
+            })
+        );
+        assert_eq!(
+            parse_command("ask how do backups work"),
+            Some(ParsedCommand::Ask {
+                query: "how do backups work".into()
+            })
+        );
     }
 
     #[test]
@@ -688,7 +886,9 @@ mod tests {
         let fleet = vec![
             TargetServer::new(1, "web-1").with_public_ip("192.0.2.1"),
             TargetServer::new(2, "web-2").with_public_ip("192.0.2.2"),
-            TargetServer::new(3, "web-3").with_status("archive").with_public_ip("192.0.2.3"),
+            TargetServer::new(3, "web-3")
+                .with_status("archive")
+                .with_public_ip("192.0.2.3"),
             TargetServer::new(4, "web-4"), // no public IPv4
         ];
         let mut tags = TagMap::new();
@@ -702,7 +902,10 @@ mod tests {
         };
         let plan = broadcast_targets("@prod,web-*,@missing,@empty", &fleet, &tags, &[empty], None);
         assert_eq!(
-            plan.eligible.iter().map(|m| m.server.id).collect::<Vec<_>>(),
+            plan.eligible
+                .iter()
+                .map(|m| m.server.id)
+                .collect::<Vec<_>>(),
             vec![1, 2]
         );
         assert_eq!(plan.skipped.len(), 2);

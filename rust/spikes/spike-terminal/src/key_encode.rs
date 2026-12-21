@@ -109,7 +109,9 @@ pub fn encode_paste(text: &str, mode: TermMode) -> Vec<u8> {
 /// macOS `Cmd+F` (plain `Ctrl+F` MUST go to the shell / vim / less as `\x06`).
 pub fn is_search_shortcut(event: &KeyEvent) -> bool {
     match &event.key {
-        Key::Command('f') => (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift),
+        Key::Command('f') => {
+            (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
+        }
         Key::Text(t) if t.eq_ignore_ascii_case("f") => {
             (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
         }
@@ -120,7 +122,9 @@ pub fn is_search_shortcut(event: &KeyEvent) -> bool {
 /// Returns `true` when `event` is the terminal copy shortcut (`Ctrl+Shift+C` or macOS `Cmd+C`).
 pub fn is_copy_shortcut(event: &KeyEvent) -> bool {
     match &event.key {
-        Key::Command('c') => (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift),
+        Key::Command('c') => {
+            (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
+        }
         Key::Text(t) if t.eq_ignore_ascii_case("c") => {
             (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
         }
@@ -131,7 +135,9 @@ pub fn is_copy_shortcut(event: &KeyEvent) -> bool {
 /// Returns `true` when `event` is the terminal paste shortcut (`Ctrl+Shift+V` or macOS `Cmd+V`).
 pub fn is_paste_shortcut(event: &KeyEvent) -> bool {
     match &event.key {
-        Key::Command('v') => (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift),
+        Key::Command('v') => {
+            (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
+        }
         Key::Text(t) if t.eq_ignore_ascii_case("v") => {
             (event.mods.cmd && !event.mods.ctrl) || (event.mods.ctrl && event.mods.shift)
         }

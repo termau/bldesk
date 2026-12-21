@@ -78,7 +78,9 @@ impl PtySession {
         let prev = ACTIVE_COUNT.fetch_add(1, Ordering::AcqRel);
         if prev >= MAX_SESSIONS {
             ACTIVE_COUNT.fetch_sub(1, Ordering::AcqRel);
-            return Err("At most 32 SSH sessions can run at once. Close a session first.".to_owned());
+            return Err(
+                "At most 32 SSH sessions can run at once. Close a session first.".to_owned(),
+            );
         }
 
         let res = (|| -> Result<Self, String> {
@@ -293,8 +295,28 @@ mod tests {
 
     #[test]
     fn rejects_invalid_target_and_nul_broadcast_before_spawn() {
-        assert!(PtySession::open(&SshTarget::new("-oProxyCommand=bad"), None, 80, 24, None, None).is_err());
-        assert!(PtySession::open(&SshTarget::new("localhost"), Some("echo\0bad"), 80, 24, None, None).is_err());
+        assert!(
+            PtySession::open(
+                &SshTarget::new("-oProxyCommand=bad"),
+                None,
+                80,
+                24,
+                None,
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            PtySession::open(
+                &SshTarget::new("localhost"),
+                Some("echo\0bad"),
+                80,
+                24,
+                None,
+                None
+            )
+            .is_err()
+        );
         assert!(PtySession::open(&SshTarget::new("localhost"), None, 0, 24, None, None).is_err());
     }
 }

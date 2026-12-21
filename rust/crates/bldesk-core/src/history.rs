@@ -648,11 +648,19 @@ mod tests {
         let mut store = HistoryStore::in_memory();
         let a = store.record(
             "profile-a",
-            NewChange::submitted("Reboot", ChangeTarget::server(8100, "web-1"), ChangeSeverity::Destructive),
+            NewChange::submitted(
+                "Reboot",
+                ChangeTarget::server(8100, "web-1"),
+                ChangeSeverity::Destructive,
+            ),
         );
         let b = store.record(
             "profile-b",
-            NewChange::submitted("Power on", ChangeTarget::server(8100, "web-1"), ChangeSeverity::Normal),
+            NewChange::submitted(
+                "Power on",
+                ChangeTarget::server(8100, "web-1"),
+                ChangeSeverity::Normal,
+            ),
         );
 
         assert_eq!(store.list("profile-a", 10).len(), 1);
@@ -694,15 +702,27 @@ mod tests {
         let mut store = HistoryStore::in_memory();
         let done = store.record(
             "p1",
-            NewChange::submitted("Reboot", ChangeTarget::server(1, "a"), ChangeSeverity::Normal),
+            NewChange::submitted(
+                "Reboot",
+                ChangeTarget::server(1, "a"),
+                ChangeSeverity::Normal,
+            ),
         );
         let _pending = store.record(
             "p1",
-            NewChange::submitted("Rebuild", ChangeTarget::server(2, "b"), ChangeSeverity::Irreversible),
+            NewChange::submitted(
+                "Rebuild",
+                ChangeTarget::server(2, "b"),
+                ChangeSeverity::Irreversible,
+            ),
         );
         let _other = store.record(
             "p2",
-            NewChange::submitted("Reboot", ChangeTarget::server(3, "c"), ChangeSeverity::Normal),
+            NewChange::submitted(
+                "Reboot",
+                ChangeTarget::server(3, "c"),
+                ChangeSeverity::Normal,
+            ),
         );
         store.update(
             &done,
@@ -742,7 +762,11 @@ mod tests {
             let mut store = HistoryStore::with_data_dir(&tmp);
             let id = store.record(
                 "acct/1",
-                NewChange::submitted("Delete rule", ChangeTarget::server(99, "edge"), ChangeSeverity::Destructive),
+                NewChange::submitted(
+                    "Delete rule",
+                    ChangeTarget::server(99, "edge"),
+                    ChangeSeverity::Destructive,
+                ),
             );
             store.update(
                 &id,

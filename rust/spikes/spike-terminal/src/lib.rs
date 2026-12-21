@@ -18,11 +18,13 @@ use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::selection::SelectionType;
 use rune::tok::{self, TextStyle};
 use rune::{
-    Align, AppSpec, Color, Cursor, Cx, Drag, El, Key, KeyEvent, Mods, Phase, Tx, WheelEvent, col,
-    el, grid, row, text, text_input, TextEdit, Waker,
+    Align, AppSpec, Color, Cursor, Cx, Drag, El, Key, KeyEvent, Mods, Phase, TextEdit, Tx, Waker,
+    WheelEvent, col, el, grid, row, text, text_input,
 };
 
-use crate::key_encode::{encode_key, encode_paste, is_copy_shortcut, is_paste_shortcut, is_search_shortcut};
+use crate::key_encode::{
+    encode_key, encode_paste, is_copy_shortcut, is_paste_shortcut, is_search_shortcut,
+};
 use crate::pty::{PtySession, SessionStatus};
 use crate::term_model::{BG_HEX, CURSOR_HEX, CellMetrics, FG_HEX, TerminalModel};
 
@@ -137,7 +139,8 @@ impl TerminalState {
             // (never spawning a shell!).
             self.model.feed(&bytes);
             if bytes == b"\r" {
-                self.model.feed(b"\n\x1b[1;32mops@web-01\x1b[0m:\x1b[1;34m~/bldesk\x1b[0m$ ");
+                self.model
+                    .feed(b"\n\x1b[1;32mops@web-01\x1b[0m:\x1b[1;34m~/bldesk\x1b[0m$ ");
             } else if bytes == b"\x0c" {
                 self.model.feed(b"\x1b[2J\x1b[H");
             }
@@ -182,7 +185,10 @@ fn poll(s: &mut TerminalState, _now: f64, tx: &mut Tx) -> bool {
         }
         let next_status = match pty.status() {
             SessionStatus::Live => "live".to_owned(),
-            SessionStatus::Exited { code, signal: Some(sig) } => format!("exit {code} ({sig})"),
+            SessionStatus::Exited {
+                code,
+                signal: Some(sig),
+            } => format!("exit {code} ({sig})"),
             SessionStatus::Exited { code, signal: None } => format!("exit {code}"),
         };
         if next_status != s.status_label {
@@ -295,43 +301,47 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
         )
         .child(el().grow(1.0))
         .child(
-            header_btn("btn-box-mode", if s.model.vector_box_drawing { "Box: Vector" } else { "Box: Font" })
-                .on_press(|s: &mut TerminalState| {
-                    s.model.vector_box_drawing = !s.model.vector_box_drawing;
-                }),
+            header_btn(
+                "btn-box-mode",
+                if s.model.vector_box_drawing {
+                    "Box: Vector"
+                } else {
+                    "Box: Font"
+                },
+            )
+            .on_press(|s: &mut TerminalState| {
+                s.model.vector_box_drawing = !s.model.vector_box_drawing;
+            }),
         )
         .child(
-            header_btn("btn-search", "Find")
-                .on_press(|s: &mut TerminalState, tx: &mut Tx| {
-                    s.search_open = !s.search_open;
-                    if s.search_open {
-                        tx.focus("terminal-search-input", true);
-                    } else {
-                        s.model.clear_search();
-                        tx.focus("terminal-grid", false);
+            header_btn("btn-search", "Find").on_press(|s: &mut TerminalState, tx: &mut Tx| {
+                s.search_open = !s.search_open;
+                if s.search_open {
+                    tx.focus("terminal-search-input", true);
+                } else {
+                    s.model.clear_search();
+                    tx.focus("terminal-grid", false);
+                }
+            }),
+        )
+        .child(
+            header_btn("btn-copy", "Copy").on_press(|s: &mut TerminalState, tx: &mut Tx| {
+                if let Some(txt) = s.model.selected_text() {
+                    s.last_copied = txt.clone();
+                    tx.copy(txt);
+                }
+            }),
+        )
+        .child(
+            header_btn("btn-paste", "Paste").on_press(|_s: &mut TerminalState, tx: &mut Tx| {
+                tx.read_clipboard(|s: &mut TerminalState, content, _tx| {
+                    let txt = content.text();
+                    if !txt.is_empty() {
+                        let encoded = encode_paste(txt, s.model.mode());
+                        s.send_bytes(encoded);
                     }
-                }),
-        )
-        .child(
-            header_btn("btn-copy", "Copy")
-                .on_press(|s: &mut TerminalState, tx: &mut Tx| {
-                    if let Some(txt) = s.model.selected_text() {
-                        s.last_copied = txt.clone();
-                        tx.copy(txt);
-                    }
-                }),
-        )
-        .child(
-            header_btn("btn-paste", "Paste")
-                .on_press(|_s: &mut TerminalState, tx: &mut Tx| {
-                    tx.read_clipboard(|s: &mut TerminalState, content, _tx| {
-                        let txt = content.text();
-                        if !txt.is_empty() {
-                            let encoded = encode_paste(txt, s.model.mode());
-                            s.send_bytes(encoded);
-                        }
-                    });
-                }),
+                });
+            }),
         )
         .child(
             text(&s.status_label)
@@ -367,8 +377,8 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
                 s.model.set_search_query(q);
                 s.model.search_next();
             })
-            .on_key_preview(|s: &mut TerminalState, ev: &KeyEvent, tx: &mut Tx| {
-                match ev.key {
+            .on_key_preview(
+                |s: &mut TerminalState, ev: &KeyEvent, tx: &mut Tx| match ev.key {
                     Key::Escape => {
                         s.search_open = false;
                         s.model.clear_search();
@@ -382,8 +392,8 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
                         true
                     }
                     _ => false,
-                }
-            });
+                },
+            );
 
         Some(
             row()
@@ -416,33 +426,30 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
                             muted
                         }),
                 )
-                .child(
-                    header_btn("btn-search-prev", "Prev")
-                        .on_press(|s: &mut TerminalState, tx: &mut Tx| {
-                            let q = s.search_edit.text.clone();
-                            s.model.set_search_query(q);
-                            s.model.search_prev();
-                            tx.focus("terminal-search-input", true);
-                        }),
-                )
-                .child(
-                    header_btn("btn-search-next", "Next")
-                        .on_press(|s: &mut TerminalState, tx: &mut Tx| {
-                            let q = s.search_edit.text.clone();
-                            s.model.set_search_query(q);
-                            s.model.search_next();
-                            tx.focus("terminal-search-input", true);
-                        }),
-                )
+                .child(header_btn("btn-search-prev", "Prev").on_press(
+                    |s: &mut TerminalState, tx: &mut Tx| {
+                        let q = s.search_edit.text.clone();
+                        s.model.set_search_query(q);
+                        s.model.search_prev();
+                        tx.focus("terminal-search-input", true);
+                    },
+                ))
+                .child(header_btn("btn-search-next", "Next").on_press(
+                    |s: &mut TerminalState, tx: &mut Tx| {
+                        let q = s.search_edit.text.clone();
+                        s.model.set_search_query(q);
+                        s.model.search_next();
+                        tx.focus("terminal-search-input", true);
+                    },
+                ))
                 .child(el().grow(1.0))
-                .child(
-                    header_btn("btn-search-close", "×")
-                        .on_press(|s: &mut TerminalState, tx: &mut Tx| {
-                            s.search_open = false;
-                            s.model.clear_search();
-                            tx.focus("terminal-grid", false);
-                        }),
-                ),
+                .child(header_btn("btn-search-close", "×").on_press(
+                    |s: &mut TerminalState, tx: &mut Tx| {
+                        s.search_open = false;
+                        s.model.clear_search();
+                        tx.focus("terminal-grid", false);
+                    },
+                )),
         )
     } else {
         None
@@ -503,7 +510,8 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
     // Proportional scrollbar on the right edge of the terminal viewport.
     let total_lines = (history + usize::from(rows)).max(1) as f32;
     let vis_frac = (f32::from(rows) / total_lines).clamp(0.06, 1.0);
-    let top_frac = ((history.saturating_sub(offset)) as f32 / total_lines).clamp(0.0, 1.0 - vis_frac);
+    let top_frac =
+        ((history.saturating_sub(offset)) as f32 / total_lines).clamp(0.0, 1.0 - vis_frac);
     let scrollbar = el()
         .key("terminal-scrollbar")
         .w(SCROLLBAR_W)
@@ -521,11 +529,18 @@ pub fn view(s: &TerminalState, _cx: &mut Cx<TerminalState>) -> El {
         })
         .child(
             el().key("terminal-scrollbar-thumb")
-                .absolute(2.0, top_frac * (s.last_pane_size[1] - PADDING_Y * 2.0).max(100.0))
+                .absolute(
+                    2.0,
+                    top_frac * (s.last_pane_size[1] - PADDING_Y * 2.0).max(100.0),
+                )
                 .w(SCROLLBAR_W - 4.0)
                 .h((vis_frac * (s.last_pane_size[1] - PADDING_Y * 2.0).max(100.0)).max(24.0))
                 .radius(3.0)
-                .fill(if offset > 0 { accent } else { Color::srgba_u8(0xad, 0xb5, 0xbd, 120) }),
+                .fill(if offset > 0 {
+                    accent
+                } else {
+                    Color::srgba_u8(0xad, 0xb5, 0xbd, 120)
+                }),
         );
 
     let pane = row()
@@ -638,7 +653,11 @@ fn build_rows_from_state(s: &TerminalState) -> Vec<std::rc::Rc<rune::el::GridRow
     if temp.is_empty() {
         let mut style = s.metrics.style;
         style.weight = 400.0;
-        temp.push(std::rc::Rc::new(rune::el::GridRow::new("", Vec::new(), style)));
+        temp.push(std::rc::Rc::new(rune::el::GridRow::new(
+            "",
+            Vec::new(),
+            style,
+        )));
     }
     temp
 }
@@ -654,7 +673,11 @@ fn build_rows_readonly(
     let cols = grid.columns();
     let rows = grid.screen_lines();
     let offset = grid.display_offset() as i32;
-    let sel_range = model.term.selection.as_ref().and_then(|s| s.to_range(&model.term));
+    let sel_range = model
+        .term
+        .selection
+        .as_ref()
+        .and_then(|s| s.to_range(&model.term));
     let bg_default = color_u32(BG_HEX);
     let fg_default = color_u32(FG_HEX);
     let sel_bg = color_u32(term_model::SELECTION_HEX);
@@ -670,7 +693,9 @@ fn build_rows_readonly(
         let mut has_wrap_spacer = false;
         if cols > 0 {
             let last = &grid_row[alacritty_terminal::index::Column(cols - 1)];
-            line_wraps = last.flags.contains(alacritty_terminal::term::cell::Flags::WRAPLINE);
+            line_wraps = last
+                .flags
+                .contains(alacritty_terminal::term::cell::Flags::WRAPLINE);
             has_wrap_spacer = last
                 .flags
                 .contains(alacritty_terminal::term::cell::Flags::LEADING_WIDE_CHAR_SPACER);
@@ -741,7 +766,12 @@ pub fn app_spec() -> AppSpec<TerminalState> {
         }),
         poll: Some(poll),
         on_key: Some(handle_global_key),
-        ..AppSpec::new("BLDesk Spike: Embedded SSH Terminal", (1024.0, 680.0), TerminalState::default, view)
+        ..AppSpec::new(
+            "BLDesk Spike: Embedded SSH Terminal",
+            (1024.0, 680.0),
+            TerminalState::default,
+            view,
+        )
     }
 }
 

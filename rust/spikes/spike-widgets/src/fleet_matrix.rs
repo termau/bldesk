@@ -32,10 +32,8 @@ pub struct FleetMatrixState {
 impl FleetMatrixState {
     pub fn new(servers: Vec<FixtureServer>) -> Self {
         let acct_ips = account_addresses(&servers);
-        let pairs: Vec<(u32, Option<&[crate::firewall_logic::FwRule]>)> = servers
-            .iter()
-            .map(|s| (s.id, s.rules.as_deref()))
-            .collect();
+        let pairs: Vec<(u32, Option<&[crate::firewall_logic::FwRule]>)> =
+            servers.iter().map(|s| (s.id, s.rules.as_deref())).collect();
         let matrix = build_matrix(&pairs);
         let mut audits = BTreeMap::new();
         for s in &servers {
@@ -81,7 +79,9 @@ impl FleetMatrixState {
             let sb = &self.servers[b];
             let ord = match self.sort_col.as_str() {
                 "server" => sa.name.cmp(sb.name),
-                _ => rank(sa.id).cmp(&rank(sb.id)).then_with(|| sa.name.cmp(sb.name)),
+                _ => rank(sa.id)
+                    .cmp(&rank(sb.id))
+                    .then_with(|| sa.name.cmp(sb.name)),
             };
             if asc { ord } else { ord.reverse() }
         });
@@ -204,9 +204,14 @@ pub fn view<S: 'static>(
         .center_y()
         .flex_wrap()
         .child(
-            Badge::new(format!("{}/{} shown · {} rule cols", st.order.len(), server_count, col_count))
-                .variant(BadgeVariant::Neutral)
-                .build(k),
+            Badge::new(format!(
+                "{}/{} shown · {} rule cols",
+                st.order.len(),
+                server_count,
+                col_count
+            ))
+            .variant(BadgeVariant::Neutral)
+            .build(k),
         )
         .child(
             Badge::new(format!("SSH open: {ssh_open}"))
@@ -313,15 +318,16 @@ pub fn view<S: 'static>(
                             .w_full()
                             .gap(6.0)
                             .center_y()
-                            .child(el().size(7.0, 7.0).radius(4.0).fill(dot_color).shrink_by(0.0))
+                            .child(
+                                el().size(7.0, 7.0)
+                                    .radius(4.0)
+                                    .fill(dot_color)
+                                    .shrink_by(0.0),
+                            )
                             .child(
                                 col()
                                     .min_w(0.0)
-                                    .child(
-                                        text(srv.name)
-                                            .font(ty_small)
-                                            .truncate(),
-                                    )
+                                    .child(text(srv.name).font(ty_small).truncate())
                                     .child(
                                         text(format!("{ip} · {n_rules}r"))
                                             .font(ty_code)
@@ -356,13 +362,10 @@ pub fn view<S: 'static>(
                             AuditLevel::Amber => (warn_bg, warn_fg),
                             AuditLevel::Info => (info_bg, info_fg),
                         };
-                        strip = strip.child(
-                            el().px(5.0)
-                                .py(1.0)
-                                .radius(r_sm)
-                                .fill(bg)
-                                .child(text(f.text.clone()).font(ty_small).color(fg).single_line()),
-                        );
+                        strip =
+                            strip.child(el().px(5.0).py(1.0).radius(r_sm).fill(bg).child(
+                                text(f.text.clone()).font(ty_small).color(fg).single_line(),
+                            ));
                     }
                     if flags.len() > 2 {
                         strip = strip.child(
@@ -381,9 +384,13 @@ pub fn view<S: 'static>(
                         .and_then(|row_map| row_map.get(sig))
                         .copied();
                     match state {
-                        Some(CellState::Accept) => Cell::text("✓").mono().color(ok_fg).label("accept"),
+                        Some(CellState::Accept) => {
+                            Cell::text("✓").mono().color(ok_fg).label("accept")
+                        }
                         Some(CellState::Drop) => Cell::text("✕").mono().color(err_fg).label("drop"),
-                        Some(CellState::Mixed) => Cell::text("±").mono().color(warn_fg).label("mixed"),
+                        Some(CellState::Mixed) => {
+                            Cell::text("±").mono().color(warn_fg).label("mixed")
+                        }
                         None => Cell::text("·").mono().color(muted_fg).label("absent"),
                     }
                 }

@@ -125,7 +125,9 @@ pub fn restart_arguments(argv: &[String]) -> Vec<String> {
 
 /// Finds the first deep link argument in `argv`.
 pub fn find_deep_link_in_argv(argv: &[String]) -> Option<&str> {
-    argv.iter().map(String::as_str).find(|arg| is_deep_link_url(arg))
+    argv.iter()
+        .map(String::as_str)
+        .find(|arg| is_deep_link_url(arg))
 }
 
 /// Parses a `bldesk-rune://` or `bldesk://` URL into a [`DeepLink`], returning `None`
@@ -205,9 +207,7 @@ pub fn parse_deep_link(raw: &str) -> Option<DeepLink> {
         None | Some("home") => Some(DeepLink::Home { account }),
         Some("server") | Some("servers") => {
             let id = parse_server_id(a?)?;
-            let sub_tab = b
-                .filter(|s| SERVER_SUB_TABS.contains(s))
-                .map(str::to_owned);
+            let sub_tab = b.filter(|s| SERVER_SUB_TABS.contains(s)).map(str::to_owned);
             Some(DeepLink::Server {
                 server_id: id,
                 sub_tab,
@@ -272,7 +272,10 @@ pub fn format_deep_link_with_scheme(link: &DeepLink, scheme: &str) -> String {
 
     match account {
         Some(acct) if !acct.is_empty() => {
-            format!("{scheme}://{path}?account={}", percent_encode_component(acct))
+            format!(
+                "{scheme}://{path}?account={}",
+                percent_encode_component(acct)
+            )
         }
         _ => format!("{scheme}://{path}"),
     }
@@ -328,7 +331,10 @@ mod tests {
             "--user-data-dir=/tmp/x".into(),
         ];
         assert_eq!(restart_arguments(&argv), vec!["--user-data-dir=/tmp/x"]);
-        assert_eq!(restart_arguments(&["/opt/BLDesk/bldesk-rune".into()]), Vec::<String>::new());
+        assert_eq!(
+            restart_arguments(&["/opt/BLDesk/bldesk-rune".into()]),
+            Vec::<String>::new()
+        );
         let mixed = vec![
             "x".into(),
             "BLDESK://home".into(),

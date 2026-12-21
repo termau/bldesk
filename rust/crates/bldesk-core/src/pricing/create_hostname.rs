@@ -65,11 +65,7 @@ pub fn hostname_fields(raw: &str) -> HostnameFields {
 }
 
 /// The cloud-init text to send, or `None` when it should be omitted.
-pub fn cloud_init_to_send(
-    image_accepts: bool,
-    enabled: bool,
-    text: &str,
-) -> Option<&str> {
+pub fn cloud_init_to_send(image_accepts: bool, enabled: bool, text: &str) -> Option<&str> {
     if image_accepts && enabled && !text.trim().is_empty() {
         Some(text)
     } else {

@@ -139,7 +139,9 @@ fn guard_pty_only_in_pty_rs_and_uses_ssh_argv() {
         }
 
         if code.contains("native_pty_system(") || code.contains("portable_pty::") {
-            violations.push(format!("{rel}: creates or references PTY outside {pty_owner}"));
+            violations.push(format!(
+                "{rel}: creates or references PTY outside {pty_owner}"
+            ));
         }
         if code.contains("Command::new(\"ssh\")")
             || code.contains("CommandBuilder::new(\"ssh\")")
@@ -147,12 +149,18 @@ fn guard_pty_only_in_pty_rs_and_uses_ssh_argv() {
             || code.contains("Command::new(\"sh\")")
             || code.contains("Command::new(\"bash\")")
         {
-            violations.push(format!("{rel}: spawns ssh or shell directly outside {pty_owner}"));
+            violations.push(format!(
+                "{rel}: spawns ssh or shell directly outside {pty_owner}"
+            ));
         }
     }
 
     assert!(saw_owner, "expected to inspect {pty_owner}");
-    assert!(violations.is_empty(), "PTY guard violations:\n{}", violations.join("\n"));
+    assert!(
+        violations.is_empty(),
+        "PTY guard violations:\n{}",
+        violations.join("\n")
+    );
 }
 
 #[test]
@@ -171,7 +179,9 @@ fn guard_no_raw_mutating_http_outside_api_module() {
         let code = strip_comments(&raw);
         for pat in [".post(", ".put(", ".delete(", ".patch("] {
             if code.contains(pat) && (code.contains("ureq") || code.contains("agent")) {
-                violations.push(format!("{rel}: raw mutating HTTP call `{pat}` outside bldesk-core/src/api/"));
+                violations.push(format!(
+                    "{rel}: raw mutating HTTP call `{pat}` outside bldesk-core/src/api/"
+                ));
             }
         }
     }
@@ -222,7 +232,9 @@ fn guard_no_internal_binarylane_markers_in_rust_crates() {
     let literal_checks: Vec<String> = markers
         .into_iter()
         .map(|m| m.replace("\\/", "/").replace("\\.", "."))
-        .filter(|m| !m.contains('[') && !m.contains("\\b") && !m.contains("\\d") && !m.contains("(own"))
+        .filter(|m| {
+            !m.contains('[') && !m.contains("\\b") && !m.contains("\\d") && !m.contains("(own")
+        })
         .collect();
 
     let crates_dir = workspace_rust_crates_dir();
@@ -272,7 +284,14 @@ fn guard_no_unsafe_blocks_in_rust_crates() {
         let raw = fs::read_to_string(&path).unwrap();
         let code = strip_comments(&raw);
         // Flag `unsafe {`, `unsafe fn`, `unsafe impl`, `unsafe trait`, `unsafe extern`.
-        for kw in ["unsafe {", "unsafe{", "unsafe fn ", "unsafe impl ", "unsafe trait ", "unsafe extern "] {
+        for kw in [
+            "unsafe {",
+            "unsafe{",
+            "unsafe fn ",
+            "unsafe impl ",
+            "unsafe trait ",
+            "unsafe extern ",
+        ] {
             if code.contains(kw) {
                 violations.push(format!("{rel}: contains `{kw}`"));
             }
@@ -288,7 +307,11 @@ fn guard_no_unsafe_blocks_in_rust_crates() {
 
 #[test]
 fn guard_all_34_bundled_help_pages_have_valid_front_matter_and_links() {
-    assert_eq!(RAW_HELP_PAGES.len(), 34, "expected all 34 docs/help/*.md pages");
+    assert_eq!(
+        RAW_HELP_PAGES.len(),
+        34,
+        "expected all 34 docs/help/*.md pages"
+    );
     let pages = help_pages();
     assert_eq!(pages.len(), 34);
 

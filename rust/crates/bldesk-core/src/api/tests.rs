@@ -13,7 +13,7 @@ use super::errors::{
 use super::schema::{
     Action, ActionProgress, ActionStatus, AdvancedFirewallRuleAction, AdvancedFirewallRuleProtocol,
     AdvancedFirewallRuleRequest, DiagnosticAction, IntOrString, SERVER_ACTION_VARIANT_COUNT,
-    ServerActionBody, SampleSetsQuery, SizesFilter, SubmittableActionBody, UnpublishedActionBody,
+    SampleSetsQuery, ServerActionBody, SizesFilter, SubmittableActionBody, UnpublishedActionBody,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -77,14 +77,19 @@ struct FakeTransport {
 }
 
 impl FakeTransport {
-    fn new(reply: impl Fn(&RecordedCall, usize) -> Result<RawResponse, ApiError> + Send + Sync + 'static) -> Arc<Self> {
+    fn new(
+        reply: impl Fn(&RecordedCall, usize) -> Result<RawResponse, ApiError> + Send + Sync + 'static,
+    ) -> Arc<Self> {
         Arc::new(Self {
             calls: Mutex::new(Vec::new()),
             reply: Mutex::new(Arc::new(reply)),
         })
     }
 
-    fn set_reply(&self, reply: impl Fn(&RecordedCall, usize) -> Result<RawResponse, ApiError> + Send + Sync + 'static) {
+    fn set_reply(
+        &self,
+        reply: impl Fn(&RecordedCall, usize) -> Result<RawResponse, ApiError> + Send + Sync + 'static,
+    ) {
         *self.reply.lock() = Arc::new(reply);
     }
 
@@ -230,23 +235,44 @@ fn sha256_matches_standard_vectors() {
 #[test]
 fn describe_api_error_gives_reason_in_words_never_raw_json() {
     assert_eq!(
-        describe_api_error(Some(&json!({ "id": "not_found", "message": "Server not found" }))),
+        describe_api_error(Some(
+            &json!({ "id": "not_found", "message": "Server not found" })
+        )),
         "Server not found"
     );
     assert_eq!(
-        describe_api_error(Some(&json!({ "title": "Bad Request", "detail": "name is required" }))),
+        describe_api_error(Some(
+            &json!({ "title": "Bad Request", "detail": "name is required" })
+        )),
         "name is required"
     );
     let err = describe_api_error(Some(&json!({
         "errors": { "name": ["is required", "is too long"], "size": ["is unknown"] }
     })));
-    assert!(err.contains("name: is required, is too long") && err.contains("size: is unknown"), "{err}");
-    assert_eq!(describe_api_error(Some(&json!({ "title": "Conflict" }))), "Conflict");
+    assert!(
+        err.contains("name: is required, is too long") && err.contains("size: is unknown"),
+        "{err}"
+    );
+    assert_eq!(
+        describe_api_error(Some(&json!({ "title": "Conflict" }))),
+        "Conflict"
+    );
     let unknown = describe_api_error(Some(&json!({ "code": 42, "data": { "deep": [1, 2, 3] } })));
-    assert!(!unknown.contains('{') && !unknown.contains("42"), "{unknown}");
+    assert!(
+        !unknown.contains('{') && !unknown.contains("42"),
+        "{unknown}"
+    );
     assert_eq!(describe_api_error(None), "Unknown error");
-    assert_eq!(describe_api_error(Some(&json!("  plain text  "))), "plain text");
-    assert!(describe_api_error(Some(&json!("x".repeat(1000)))).chars().count() <= 301);
+    assert_eq!(
+        describe_api_error(Some(&json!("  plain text  "))),
+        "plain text"
+    );
+    assert!(
+        describe_api_error(Some(&json!("x".repeat(1000))))
+            .chars()
+            .count()
+            <= 301
+    );
 }
 
 #[test]
@@ -288,7 +314,10 @@ fn describe_api_error_handles_single_and_array_field_reasons() {
     let out = describe_api_error(Some(&body));
     assert!(out.starts_with("Validation failed. "));
     assert!(out.contains("name: is required, is too long"), "{out}");
-    assert!(out.contains("pre_action_backup.backup_type: has no free slot"), "{out}");
+    assert!(
+        out.contains("pre_action_backup.backup_type: has no free slot"),
+        "{out}"
+    );
     assert!(out.contains("size: is unknown"), "{out}");
 }
 
@@ -296,7 +325,9 @@ fn describe_api_error_handles_single_and_array_field_reasons() {
 fn describe_api_error_avoids_duplicating_reasons_already_in_summary() {
     let limit = "A limit of 2 per 7 day period has been reached.";
     assert_eq!(
-        describe_api_error(Some(&json!({ "message": limit, "errors": { "backup_type": [limit] } }))),
+        describe_api_error(Some(
+            &json!({ "message": limit, "errors": { "backup_type": [limit] } })
+        )),
         limit
     );
     assert_eq!(
@@ -322,14 +353,20 @@ fn describe_api_error_merges_fields_sharing_identical_reasons() {
         "message": "Validation failed.",
         "errors": { "replace_id": [same], "strategy": [same] }
     })));
-    assert_eq!(out, format!("Validation failed. replace_id, strategy: {same}"));
+    assert_eq!(
+        out,
+        format!("Validation failed. replace_id, strategy: {same}")
+    );
     // Deduplicated groups count once towards MAX_FIELDS (5).
     let mut many = serde_json::Map::new();
     for i in 0..8 {
         many.insert(format!("field{i}"), json!(["is wrong"]));
     }
     let out_many = describe_api_error(Some(&json!({ "message": "Failed.", "errors": many })));
-    assert!(out_many.contains("is wrong") && out_many.contains("field0") && out_many.contains("field7"), "{out_many}");
+    assert!(
+        out_many.contains("is wrong") && out_many.contains("field0") && out_many.contains("field7"),
+        "{out_many}"
+    );
     assert!(!out_many.contains("more"), "{out_many}");
 }
 
@@ -353,7 +390,9 @@ fn describe_api_error_ignores_malformed_errors_shapes() {
     ];
     for errors in &odds {
         assert_eq!(
-            describe_api_error(Some(&json!({ "message": "Server not found", "errors": errors }))),
+            describe_api_error(Some(
+                &json!({ "message": "Server not found", "errors": errors })
+            )),
             "Server not found"
         );
         assert_eq!(
@@ -400,7 +439,12 @@ fn describe_api_error_bounds_length_and_normalizes_whitespace() {
         }))),
         "Failed. name: is required here"
     );
-    assert!(describe_api_error(Some(&json!({ "errors": many }))).chars().count() <= 301);
+    assert!(
+        describe_api_error(Some(&json!({ "errors": many })))
+            .chars()
+            .count()
+            <= 301
+    );
 }
 
 #[test]
@@ -419,10 +463,16 @@ fn api_failure_carries_status_including_empty_body() {
 #[test]
 fn final_failure_classification_matches_spec() {
     for status in [401, 403, 404] {
-        assert!(is_final_failure(&api_failure(Some(&json!({ "message": "x" })), Some(status))));
+        assert!(is_final_failure(&api_failure(
+            Some(&json!({ "message": "x" })),
+            Some(status)
+        )));
     }
     for status in [429, 500, 502, 503] {
-        assert!(!is_final_failure(&api_failure(Some(&json!({ "message": "x" })), Some(status))));
+        assert!(!is_final_failure(&api_failure(
+            Some(&json!({ "message": "x" })),
+            Some(status)
+        )));
     }
     assert!(!is_final_failure(&ApiError::new("plain", None)));
 }
@@ -433,12 +483,24 @@ fn refuses_token_matches_vpc_delete_exception() {
     assert!(refuses_token("GET", &format!("{api}/v2/servers"), 401));
     assert!(refuses_token("DELETE", &format!("{api}/v2/vpcs/12"), 401));
     assert!(refuses_token("GET", &format!("{api}/v2/servers"), 403));
-    assert!(refuses_token("POST", &format!("{api}/v2/servers/5/actions"), 403));
+    assert!(refuses_token(
+        "POST",
+        &format!("{api}/v2/servers/5/actions"),
+        403
+    ));
     assert!(refuses_token("GET", &format!("{api}/v2/vpcs/12"), 403));
     assert!(!refuses_token("DELETE", &format!("{api}/v2/vpcs/12"), 403));
     assert!(!refuses_token("delete", &format!("{api}/v2/vpcs/12/"), 403));
-    assert!(!refuses_token("DELETE", &format!("{api}/v2/vpcs/12?x=1"), 403));
-    assert!(refuses_token("DELETE", &format!("{api}/v2/domains/example.com"), 403));
+    assert!(!refuses_token(
+        "DELETE",
+        &format!("{api}/v2/vpcs/12?x=1"),
+        403
+    ));
+    assert!(refuses_token(
+        "DELETE",
+        &format!("{api}/v2/domains/example.com"),
+        403
+    ));
     for status in [200, 204, 400, 404, 429, 500] {
         assert!(!refuses_token("GET", &format!("{api}/v2/servers"), status));
     }
@@ -467,7 +529,10 @@ fn null_body_statuses_and_clean_ipc_error() {
         ),
         "Key generation is restricted to the main window."
     );
-    assert_eq!(clean_ipc_error("Not a wrapped message"), "Not a wrapped message");
+    assert_eq!(
+        clean_ipc_error("Not a wrapped message"),
+        "Not a wrapped message"
+    );
     assert_eq!(
         clean_ipc_error("Error invoking remote method 'a:b': "),
         "Error invoking remote method 'a:b': "
@@ -503,7 +568,10 @@ fn fetch_all_pages_loads_all_and_fails_on_any_bad_page() {
     for (fail_page, status) in [(2, 500), (3, 429), (1, 404)] {
         let err = fetch_all_pages(|page, per_page| {
             if page == fail_page {
-                return Err(api_failure(Some(&json!({ "message": "boom" })), Some(status)));
+                return Err(api_failure(
+                    Some(&json!({ "message": "boom" })),
+                    Some(status),
+                ));
             }
             let start = ((page - 1) * per_page) as usize;
             let total = 450usize;
@@ -536,8 +604,18 @@ fn mutation_different_credentials_execute_separately_inside_cooldown() {
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let a = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
-    let b = make_client(TOKEN_B, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
+    let b = make_client(
+        TOKEN_B,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let t1 = thread::spawn(move || a.send_raw(HttpMethod::Post, REFRESH, None, None, None));
     wait_until(|| tr.call_count() == 1);
@@ -564,14 +642,26 @@ fn mutation_b_delayed_429_not_replaced_by_a_204() {
             gb.wait();
             Ok(json_resp(
                 429,
-                Some(json!({ "title": "Too Many Requests", "status": 429, "detail": "Fixture B refusal" })),
+                Some(
+                    json!({ "title": "Too Many Requests", "status": 429, "detail": "Fixture B refusal" }),
+                ),
             ))
         }
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let a = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
-    let b = make_client(TOKEN_B, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
+    let b = make_client(
+        TOKEN_B,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let t1 = thread::spawn(move || a.send_raw(HttpMethod::Post, REFRESH, None, None, None));
     wait_until(|| tr.call_count() == 1);
@@ -594,10 +684,20 @@ fn mutation_recreated_clients_retain_cooldown_and_no_raw_tokens_in_keys() {
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
 
-    let a1 = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a1 = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
     assert_eq!(a1.refresh_nameserver_cache(), Ok(()));
 
-    let a2 = make_client(&format!("  {TOKEN_A}  "), Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a2 = make_client(
+        &format!("  {TOKEN_A}  "),
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
     let err = a2.refresh_nameserver_cache().unwrap_err();
     assert!(err.is_cooldown_blocked);
     assert_eq!(tr.call_count(), 1);
@@ -605,7 +705,10 @@ fn mutation_recreated_clients_retain_cooldown_and_no_raw_tokens_in_keys() {
     let keys = state.mutation_tracking_keys();
     assert!(!keys.is_empty());
     for k in &keys {
-        assert!(!k.contains(TOKEN_A), "raw token leaked into tracking key: {k}");
+        assert!(
+            !k.contains(TOKEN_A),
+            "raw token leaked into tracking key: {k}"
+        );
         assert!(k.split(':').next().unwrap().len() == 64);
     }
 
@@ -624,10 +727,23 @@ fn mutation_pending_requests_coalesce_after_cooldown_and_deliver_independent_res
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let c = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let c = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let c1 = c.clone();
-    let t1 = thread::spawn(move || c1.send_raw(HttpMethod::Post, "/v2/domains", Some("{\"name\":\"a\"}".into()), None, None));
+    let t1 = thread::spawn(move || {
+        c1.send_raw(
+            HttpMethod::Post,
+            "/v2/domains",
+            Some("{\"name\":\"a\"}".into()),
+            None,
+            None,
+        )
+    });
     wait_until(|| tr.call_count() == 1);
 
     // After cooldown expires, new identical callers coalesce onto the in-flight leader.
@@ -636,7 +752,13 @@ fn mutation_pending_requests_coalesce_after_cooldown_and_deliver_independent_res
     for _ in 0..3 {
         let cx = c.clone();
         waiters.push(thread::spawn(move || {
-            cx.send_raw(HttpMethod::Post, "/v2/domains", Some("{\"name\":\"a\"}".into()), None, None)
+            cx.send_raw(
+                HttpMethod::Post,
+                "/v2/domains",
+                Some("{\"name\":\"a\"}".into()),
+                None,
+                None,
+            )
         }));
     }
     thread::sleep(Duration::from_millis(20));
@@ -655,7 +777,15 @@ fn mutation_pending_requests_coalesce_after_cooldown_and_deliver_independent_res
     // Settled response is NOT cached for the next mutation.
     tr.set_reply(|_, _| Ok(json_resp(200, Some(json!({ "domain": { "id": 9102 } })))));
     clock.advance(1650);
-    let next = c.send_raw(HttpMethod::Post, "/v2/domains", Some("{\"name\":\"a\"}".into()), None, None).unwrap();
+    let next = c
+        .send_raw(
+            HttpMethod::Post,
+            "/v2/domains",
+            Some("{\"name\":\"a\"}".into()),
+            None,
+            None,
+        )
+        .unwrap();
     assert!(next.body.contains("9102"));
     assert_eq!(tr.call_count(), 2);
 }
@@ -670,8 +800,18 @@ fn mutation_transport_failure_reaches_all_waiters_without_retry() {
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let a = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
-    let b = make_client(TOKEN_B, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
+    let b = make_client(
+        TOKEN_B,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let a1 = a.clone();
     let t1 = thread::spawn(move || a1.send_raw(HttpMethod::Post, REFRESH, None, None, None));
@@ -703,7 +843,12 @@ fn mutation_auth_header_override_isolates_credentials() {
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let a = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let a = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let a1 = a.clone();
     let t1 = thread::spawn(move || a1.send_raw(HttpMethod::Post, REFRESH, None, None, None));
@@ -725,8 +870,15 @@ fn empty_credentials_fail_locally_with_401_and_no_network_calls() {
     let tr = FakeTransport::new(|_, _| panic!("must not execute"));
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let empty = make_client("   ", Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
-    let r = empty.send_raw(HttpMethod::Post, REFRESH, None, None, None).unwrap();
+    let empty = make_client(
+        "   ",
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
+    let r = empty
+        .send_raw(HttpMethod::Post, REFRESH, None, None, None)
+        .unwrap();
     assert_eq!(r.status, 401);
     assert_eq!(tr.call_count(), 0);
     assert!(state.mutation_tracking_keys().is_empty());
@@ -741,22 +893,37 @@ fn dns_cache_refresh_error_statuses_fail_once_and_allow_later_request() {
     for (status, body, needle) in [
         (
             400,
-            Some(json!({ "title": "Bad Request", "detail": "Fixture validation failed.", "errors": { "domain": ["Fixture domain unavailable."] } })),
+            Some(
+                json!({ "title": "Bad Request", "detail": "Fixture validation failed.", "errors": { "domain": ["Fixture domain unavailable."] } }),
+            ),
             "Fixture domain unavailable.",
         ),
-        (429, Some(json!({ "detail": "Fixture refresh already in progress." })), "Fixture refresh already in progress."),
+        (
+            429,
+            Some(json!({ "detail": "Fixture refresh already in progress." })),
+            "Fixture refresh already in progress.",
+        ),
         (400, None, "HTTP 400"),
         (429, None, "HTTP 429"),
     ] {
         let tr = FakeTransport::new(move |_, _| Ok(json_resp(status, body.clone())));
         let clock = FakeClock::new(10_000);
         let state = SharedTransportState::new();
-        let c = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+        let c = make_client(
+            TOKEN_A,
+            Arc::clone(&tr),
+            Arc::clone(&clock),
+            Arc::clone(&state),
+        );
 
         let err = c.refresh_nameserver_cache().unwrap_err();
         assert_eq!(tr.call_count(), 1, "status {status} must not auto-retry");
         assert_eq!(err.status, Some(status));
-        assert!(err.message.contains(needle), "expected {needle:?} in {:?}", err.message);
+        assert!(
+            err.message.contains(needle),
+            "expected {needle:?} in {:?}",
+            err.message
+        );
 
         tr.set_reply(|_, _| Ok(json_resp(204, None)));
         clock.advance(1600);
@@ -779,7 +946,12 @@ fn concurrent_identical_get_requests_share_one_upstream_call() {
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let c = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state));
+    let c = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    );
 
     let mut handles = Vec::new();
     for _ in 0..5 {
@@ -790,7 +962,11 @@ fn concurrent_identical_get_requests_share_one_upstream_call() {
     }
     wait_until(|| tr.call_count() == 1);
     thread::sleep(Duration::from_millis(25));
-    assert_eq!(tr.call_count(), 1, "all 5 concurrent GETs must dedup to 1 upstream call");
+    assert_eq!(
+        tr.call_count(),
+        1,
+        "all 5 concurrent GETs must dedup to 1 upstream call"
+    );
     gate.open();
     for h in handles {
         assert_eq!(h.join().unwrap().unwrap().status, 200);
@@ -806,33 +982,55 @@ fn get_honors_429_retry_after_and_retries_transient_5xx_only() {
             r.headers.insert("retry-after".to_owned(), "2".to_owned());
             Ok(r)
         }
-        1 => Ok(json_resp(503, Some(json!({ "message": "Temporarily unavailable" })))),
+        1 => Ok(json_resp(
+            503,
+            Some(json!({ "message": "Temporarily unavailable" })),
+        )),
         _ => Ok(json_resp(200, Some(json!({ "ok": true })))),
     });
     let clock = FakeClock::new(10_000);
     let state = SharedTransportState::new();
-    let c = make_client(TOKEN_A, Arc::clone(&tr), Arc::clone(&clock), Arc::clone(&state))
-        .with_policy(ClientPolicy {
-            max_get_retries: 2,
-            backoff_base: Duration::from_millis(100),
-            max_retry_after: Duration::from_secs(5),
-            ..ClientPolicy::default()
-        });
+    let c = make_client(
+        TOKEN_A,
+        Arc::clone(&tr),
+        Arc::clone(&clock),
+        Arc::clone(&state),
+    )
+    .with_policy(ClientPolicy {
+        max_get_retries: 2,
+        backoff_base: Duration::from_millis(100),
+        max_retry_after: Duration::from_secs(5),
+        ..ClientPolicy::default()
+    });
 
-    let r = c.send_raw(HttpMethod::Get, "/v2/regions", None, None, None).unwrap();
+    let r = c
+        .send_raw(HttpMethod::Get, "/v2/regions", None, None, None)
+        .unwrap();
     assert_eq!(r.status, 200);
     assert_eq!(tr.call_count(), 3);
     let sleeps = clock.sleeps();
-    assert_eq!(sleeps, vec![Duration::from_secs(2), Duration::from_millis(200)]);
+    assert_eq!(
+        sleeps,
+        vec![Duration::from_secs(2), Duration::from_millis(200)]
+    );
 
     // 401/403/404 are NEVER retried on GET, and auth callback fires for 401/403.
     let auth_events = Arc::new(Mutex::new(Vec::new()));
     for status in [401, 403, 404] {
         let ae = Arc::clone(&auth_events);
-        let tr2 = FakeTransport::new(move |_, _| Ok(json_resp(status, Some(json!({ "message": "nope" })))));
-        let c2 = make_client(TOKEN_A, Arc::clone(&tr2), FakeClock::new(0), SharedTransportState::new())
-            .on_auth_error(Arc::new(move |s| ae.lock().push(s)));
-        let res = c2.send_raw(HttpMethod::Get, "/v2/servers", None, None, None).unwrap();
+        let tr2 = FakeTransport::new(move |_, _| {
+            Ok(json_resp(status, Some(json!({ "message": "nope" }))))
+        });
+        let c2 = make_client(
+            TOKEN_A,
+            Arc::clone(&tr2),
+            FakeClock::new(0),
+            SharedTransportState::new(),
+        )
+        .on_auth_error(Arc::new(move |s| ae.lock().push(s)));
+        let res = c2
+            .send_raw(HttpMethod::Get, "/v2/servers", None, None, None)
+            .unwrap();
         assert_eq!(res.status, status);
         assert_eq!(tr2.call_count(), 1, "status {status} must not retry");
     }
@@ -856,12 +1054,15 @@ fn non_json_response_is_normalized_to_json_message() {
             redirected: false,
         })
     });
-    let c = make_client(TOKEN_A, tr, FakeClock::new(0), SharedTransportState::new())
-        .with_policy(ClientPolicy {
+    let c = make_client(TOKEN_A, tr, FakeClock::new(0), SharedTransportState::new()).with_policy(
+        ClientPolicy {
             max_get_retries: 0,
             ..ClientPolicy::default()
-        });
-    let r = c.send_raw(HttpMethod::Get, "/v2/regions", None, None, None).unwrap();
+        },
+    );
+    let r = c
+        .send_raw(HttpMethod::Get, "/v2/regions", None, None, None)
+        .unwrap();
     assert_eq!(r.header("content-type"), Some("application/json"));
     assert_eq!(r.json_value().unwrap()["message"], "Upstream error");
 }
@@ -889,7 +1090,8 @@ fn loopback_dropped_post_after_execution_is_never_auto_retried() {
                 // Simulate lost answer after the backend already executed the request.
                 drop(s);
             } else {
-                let resp = "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                let resp =
+                    "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
                 let _ = s.write_all(resp.as_bytes());
             }
         }
@@ -906,7 +1108,11 @@ fn loopback_dropped_post_after_execution_is_never_auto_retried() {
     let first = c.refresh_nameserver_cache();
     assert!(first.is_err());
     assert!(first.unwrap_err().is_transport);
-    assert_eq!(executions.load(Ordering::SeqCst), 1, "must NOT auto-retry dropped POST");
+    assert_eq!(
+        executions.load(Ordering::SeqCst),
+        1,
+        "must NOT auto-retry dropped POST"
+    );
 
     // Only a second explicit call creates a second execution.
     assert_eq!(c.refresh_nameserver_cache(), Ok(()));
@@ -973,11 +1179,19 @@ fn openapi_codegen_covers_all_42_server_actions_and_enforces_strict_fields() {
 
     // Clearable nullable fields serialize explicit JSON `null`.
     let clear_vpc = serde_json::to_value(ServerActionBody::ChangeNetwork { vpc_id: None }).unwrap();
-    assert_eq!(clear_vpc, json!({ "type": "change_network", "vpc_id": null }));
+    assert_eq!(
+        clear_vpc,
+        json!({ "type": "change_network", "vpc_id": null })
+    );
 
-    let clear_partner =
-        serde_json::to_value(ServerActionBody::ChangePartner { partner_server_id: None }).unwrap();
-    assert_eq!(clear_partner, json!({ "type": "change_partner", "partner_server_id": null }));
+    let clear_partner = serde_json::to_value(ServerActionBody::ChangePartner {
+        partner_server_id: None,
+    })
+    .unwrap();
+    assert_eq!(
+        clear_partner,
+        json!({ "type": "change_partner", "partner_server_id": null })
+    );
 
     let clear_rdns = serde_json::to_value(ServerActionBody::ChangeReverseName {
         ipv4_address: "203.0.113.1".to_owned(),
@@ -996,13 +1210,29 @@ fn openapi_codegen_covers_all_42_server_actions_and_enforces_strict_fields() {
         backup_day_of_month: None,
     })
     .unwrap();
-    assert_eq!(sched, json!({ "type": "change_backup_schedule", "backup_hour_of_day": 3 }));
+    assert_eq!(
+        sched,
+        json!({ "type": "change_backup_schedule", "backup_hour_of_day": 3 })
+    );
 
     // Unknown fields and unknown actions are rejected on deserialization.
-    assert!(serde_json::from_value::<ServerActionBody>(json!({ "type": "change_partner", "partner_id": 12 })).is_err());
-    assert!(serde_json::from_value::<ServerActionBody>(json!({ "type": "add_disk", "size": 20 })).is_err());
-    assert!(serde_json::from_value::<ServerActionBody>(json!({ "type": "not_a_real_action" })).is_err());
-    assert!(serde_json::from_value::<ServerActionBody>(json!({ "type": "enable_rescue_mode" })).is_err());
+    assert!(
+        serde_json::from_value::<ServerActionBody>(
+            json!({ "type": "change_partner", "partner_id": 12 })
+        )
+        .is_err()
+    );
+    assert!(
+        serde_json::from_value::<ServerActionBody>(json!({ "type": "add_disk", "size": 20 }))
+            .is_err()
+    );
+    assert!(
+        serde_json::from_value::<ServerActionBody>(json!({ "type": "not_a_real_action" })).is_err()
+    );
+    assert!(
+        serde_json::from_value::<ServerActionBody>(json!({ "type": "enable_rescue_mode" }))
+            .is_err()
+    );
 
     // Accepted exception works through UnpublishedActionBody / SubmittableActionBody.
     let rescue = UnpublishedActionBody::EnableRescueMode;
@@ -1014,12 +1244,15 @@ fn openapi_codegen_covers_all_42_server_actions_and_enforces_strict_fields() {
     assert_eq!(sub.action_type(), "enable_rescue_mode");
 
     // Firewall request rejects misspelled fields.
-    assert!(serde_json::from_value::<AdvancedFirewallRuleRequest>(json!({
-        "source_address": ["0.0.0.0/0"],
-        "destination_addresses": ["0.0.0.0/0"],
-        "protocol": "tcp",
-        "action": "accept"
-    })).is_err());
+    assert!(
+        serde_json::from_value::<AdvancedFirewallRuleRequest>(json!({
+            "source_address": ["0.0.0.0/0"],
+            "destination_addresses": ["0.0.0.0/0"],
+            "protocol": "tcp",
+            "action": "accept"
+        }))
+        .is_err()
+    );
     let valid_rule = AdvancedFirewallRuleRequest {
         source_addresses: vec!["0.0.0.0/0".into()],
         destination_addresses: vec!["0.0.0.0/0".into()],
@@ -1031,7 +1264,10 @@ fn openapi_codegen_covers_all_42_server_actions_and_enforces_strict_fields() {
     assert!(serde_json::to_value(valid_rule).is_ok());
 
     // IntOrString round-trips ints and strings.
-    assert_eq!(serde_json::from_value::<IntOrString>(json!(101)).unwrap(), IntOrString::Int(101));
+    assert_eq!(
+        serde_json::from_value::<IntOrString>(json!(101)).unwrap(),
+        IntOrString::Int(101)
+    );
     assert_eq!(
         serde_json::from_value::<IntOrString>(json!("ubuntu-24.04")).unwrap(),
         IntOrString::String("ubuntu-24.04".into())
@@ -1040,8 +1276,14 @@ fn openapi_codegen_covers_all_42_server_actions_and_enforces_strict_fields() {
 
 #[test]
 fn read_queued_action_and_action_failure_helpers() {
-    let ok_200 = json_resp(200, Some(json!({ "action": sample_action(73001, ActionStatus::InProgress) })));
-    assert_eq!(read_queued_action("reboot", &ok_200).unwrap().unwrap().id, 73001);
+    let ok_200 = json_resp(
+        200,
+        Some(json!({ "action": sample_action(73001, ActionStatus::InProgress) })),
+    );
+    assert_eq!(
+        read_queued_action("reboot", &ok_200).unwrap().unwrap().id,
+        73001
+    );
 
     let ok_202 = json_resp(202, None);
     assert!(read_queued_action("rename", &ok_202).unwrap().is_none());
@@ -1054,12 +1296,21 @@ fn read_queued_action_and_action_failure_helpers() {
     assert_eq!(action_failure_message("ping", &failed), "\"ping\" errored");
     failed.error_message = Some("  host unreachable  ".into());
     assert_eq!(describe_action_failure(&failed), Some("host unreachable"));
-    assert_eq!(action_failure_message("ping", &failed), "\"ping\" errored: host unreachable");
+    assert_eq!(
+        action_failure_message("ping", &failed),
+        "\"ping\" errored: host unreachable"
+    );
 
-    assert!(matches!(classify_action(&failed), Some(SettledAction::Errored(_))));
+    assert!(matches!(
+        classify_action(&failed),
+        Some(SettledAction::Errored(_))
+    ));
     let mut blocked = sample_action(73003, ActionStatus::InProgress);
     blocked.blocking_invoice_id = Some(4001);
-    assert!(matches!(classify_action(&blocked), Some(SettledAction::BlockedByInvoice(_))));
+    assert!(matches!(
+        classify_action(&blocked),
+        Some(SettledAction::BlockedByInvoice(_))
+    ));
 }
 
 #[test]
@@ -1067,10 +1318,20 @@ fn diagnostic_action_runs_without_confirmation_token() {
     let tr = FakeTransport::new(|call, idx| {
         if call.method == HttpMethod::Post {
             assert!(call.body.as_deref().unwrap().contains("\"type\":\"ping\""));
-            Ok(json_resp(200, Some(json!({ "action": sample_action(8801, ActionStatus::InProgress) }))))
+            Ok(json_resp(
+                200,
+                Some(json!({ "action": sample_action(8801, ActionStatus::InProgress) })),
+            ))
         } else {
-            let status = if idx >= 1 { ActionStatus::Completed } else { ActionStatus::InProgress };
-            Ok(json_resp(200, Some(json!({ "action": sample_action(8801, status) }))))
+            let status = if idx >= 1 {
+                ActionStatus::Completed
+            } else {
+                ActionStatus::InProgress
+            };
+            Ok(json_resp(
+                200,
+                Some(json!({ "action": sample_action(8801, status) })),
+            ))
         }
     });
     let c = make_client(TOKEN_A, tr, FakeClock::new(0), SharedTransportState::new());
@@ -1170,7 +1431,11 @@ fn integration_against_gui_test_mock_server() {
 
     // All 24/24 endpoints served by unmodified `scripts/gui-test/mock.mjs` deserialize cleanly.
     let servers = c.list_servers().unwrap();
-    assert!(servers.len() >= 20, "expected >= 20 servers, got {}", servers.len());
+    assert!(
+        servers.len() >= 20,
+        "expected >= 20 servers, got {}",
+        servers.len()
+    );
     let s0 = c.get_server(servers[0].id).unwrap();
     assert_eq!(s0.id, servers[0].id);
 
@@ -1181,7 +1446,9 @@ fn integration_against_gui_test_mock_server() {
     assert!(c.get_server_console(s0.id).unwrap().width > 0);
     assert!(!c.list_server_backups(s0.id).unwrap().is_empty());
     assert!(c.get_latest_sample_set(s0.id).unwrap().is_some());
-    let samples = c.get_sample_sets(s0.id, &SampleSetsQuery::default()).unwrap();
+    let samples = c
+        .get_sample_sets(s0.id, &SampleSetsQuery::default())
+        .unwrap();
     assert!(!samples.is_empty());
 
     assert!(!c.list_data_usages().unwrap().is_empty());

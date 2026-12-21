@@ -152,7 +152,11 @@ pub fn lb_node_id(id: i64) -> String {
 
 fn bezier(x1: f64, y1: f64, x2: f64, y2: f64) -> String {
     let dx = ((x2 - x1) * 0.5).max(40.0);
-    format!("M {x1} {y1} C {} {y1}, {} {y2}, {x2} {y2}", x1 + dx, x2 - dx)
+    format!(
+        "M {x1} {y1} C {} {y1}, {} {y2}, {x2} {y2}",
+        x1 + dx,
+        x2 - dx
+    )
 }
 
 pub fn layout_topology(servers: &[MapServer], vpcs: &[MapVpc], lbs: &[MapLb]) -> Layout {

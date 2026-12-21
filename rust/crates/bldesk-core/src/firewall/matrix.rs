@@ -243,9 +243,9 @@ const LOCAL_BLOCK_STRS: &[&str] = &[
 ];
 
 fn inside_local(range: (u32, u32)) -> bool {
-    LOCAL_BLOCK_STRS.iter().any(|block| {
-        ipv4_range(block).is_some_and(|(lo, hi)| lo <= range.0 && range.1 <= hi)
-    })
+    LOCAL_BLOCK_STRS
+        .iter()
+        .any(|block| ipv4_range(block).is_some_and(|(lo, hi)| lo <= range.0 && range.1 <= hi))
 }
 
 /// Could a rule that lists these destinations apply to traffic sent to the IPv4 address `to`?
@@ -380,7 +380,11 @@ fn join_spans(mut spans: Vec<Span>) -> Vec<Span> {
     out
 }
 
-fn reachable_ports<R: FirewallRuleLike>(rules: &[R], protocol: &str, to: Option<&str>) -> Vec<Span> {
+fn reachable_ports<R: FirewallRuleLike>(
+    rules: &[R],
+    protocol: &str,
+    to: Option<&str>,
+) -> Vec<Span> {
     let mut open = Vec::new();
     let mut undecided = vec![ALL_PORTS];
     for r in rules {
@@ -488,7 +492,9 @@ pub fn exposure_label<R: FirewallRuleLike>(
     }
 }
 
-pub fn build_matrix<R: FirewallRuleLike>(rules_by_server: &BTreeMap<i64, Option<Vec<R>>>) -> Matrix {
+pub fn build_matrix<R: FirewallRuleLike>(
+    rules_by_server: &BTreeMap<i64, Option<Vec<R>>>,
+) -> Matrix {
     let mut counts: HashMap<String, (usize, HashMap<String, usize>)> = HashMap::new();
     let mut cells: BTreeMap<i64, BTreeMap<String, CellState>> = BTreeMap::new();
 

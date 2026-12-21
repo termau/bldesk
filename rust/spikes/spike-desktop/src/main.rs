@@ -207,14 +207,14 @@ impl State {
     }
 
     fn refresh_vault_status(&mut self) {
-        self.vault_status = match decide_storage_mode(self.keyring_available, self.allow_unencrypted)
-        {
-            Ok(StorageMode::OsKeyring) => "OS Keyring (Secret Service over D-Bus)".into(),
-            Ok(StorageMode::ExplicitUnencryptedOptIn) => {
-                "WARNING: Explicit unencrypted opt-in enabled".into()
-            }
-            Err(err) => err.to_string(),
-        };
+        self.vault_status =
+            match decide_storage_mode(self.keyring_available, self.allow_unencrypted) {
+                Ok(StorageMode::OsKeyring) => "OS Keyring (Secret Service over D-Bus)".into(),
+                Ok(StorageMode::ExplicitUnencryptedOptIn) => {
+                    "WARNING: Explicit unencrypted opt-in enabled".into()
+                }
+                Err(err) => err.to_string(),
+            };
     }
 
     fn set_zoom(&mut self, next: f32) {
@@ -236,16 +236,12 @@ fn on_key(s: &mut State, ev: &KeyEvent, _tx: &mut Tx) -> bool {
 }
 
 fn pill(label: impl Into<String>, fg: Color, bg: Color) -> El {
-    el().px(8.0)
-        .py(3.0)
-        .radius(radius::SM)
-        .fill(bg)
-        .child(
-            text(label.into())
-                .font(type_::LABEL)
-                .color(fg)
-                .a11y_hidden(),
-        )
+    el().px(8.0).py(3.0).radius(radius::SM).fill(bg).child(
+        text(label.into())
+            .font(type_::LABEL)
+            .color(fg)
+            .a11y_hidden(),
+    )
 }
 
 fn small_button(
@@ -324,13 +320,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             accent.alpha(0.16),
         ))
         .child(spacer())
-        .child(small_button(
-            "zoom-out".into(),
-            "−",
-            t,
-            None,
-            |s| s.set_zoom(step_zoom(s.zoom, ZoomAction::Out)),
-        ))
+        .child(small_button("zoom-out".into(), "−", t, None, |s| {
+            s.set_zoom(step_zoom(s.zoom, ZoomAction::Out))
+        }))
         .child(small_button(
             "zoom-reset".into(),
             format!("{zoom_pct}%"),
@@ -338,13 +330,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
             Some(accent),
             |s| s.set_zoom(step_zoom(s.zoom, ZoomAction::Reset)),
         ))
-        .child(small_button(
-            "zoom-in".into(),
-            "+",
-            t,
-            None,
-            |s| s.set_zoom(step_zoom(s.zoom, ZoomAction::In)),
-        ))
+        .child(small_button("zoom-in".into(), "+", t, None, |s| {
+            s.set_zoom(step_zoom(s.zoom, ZoomAction::In))
+        }))
         .child(small_button(
             "toggle-context-menu".into(),
             "In-app Menu",
@@ -361,7 +349,11 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
         ));
 
     // Primary scrollable navigation column (16 BLDesk top tabs)
-    let mut primary_list = col().key("primary-nav-items").w_full().gap(2.0).padding(6.0);
+    let mut primary_list = col()
+        .key("primary-nav-items")
+        .w_full()
+        .gap(2.0)
+        .padding(6.0);
     for tab in TOP_TABS {
         let active = s.active_tab == *tab;
         let tab_owned = (*tab).to_owned();
@@ -413,7 +405,11 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .px(10.0)
                 .center_y()
                 .border_sides([0.0, 0.0, 1.0, 0.0], t.card_border)
-                .child(text("SECTIONS (16)").font(type_::LABEL).color(t.text_secondary)),
+                .child(
+                    text("SECTIONS (16)")
+                        .font(type_::LABEL)
+                        .color(t.text_secondary),
+                ),
         )
         .child(
             primary_list
@@ -467,18 +463,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                         .gap(6.0)
                         .center_y()
                         .child(el().w(7.0).h(7.0).radius(4.0).fill(dot_color))
-                        .child(
-                            text(srv.name)
-                                .font(type_::LABEL)
-                                .color(t.text)
-                                .truncate(),
-                        )
+                        .child(text(srv.name).font(type_::LABEL).color(t.text).truncate())
                         .child(spacer())
-                        .child(
-                            text(srv.region)
-                                .font(type_::LABEL)
-                                .color(t.text_secondary),
-                        ),
+                        .child(text(srv.region).font(type_::LABEL).color(t.text_secondary)),
                 )
                 .child(
                     text(srv.ip)
@@ -503,7 +490,11 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .px(10.0)
                 .center_y()
                 .border_sides([0.0, 0.0, 1.0, 0.0], t.card_border)
-                .child(text("SERVERS (12)").font(type_::LABEL).color(t.text_secondary)),
+                .child(
+                    text("SERVERS (12)")
+                        .font(type_::LABEL)
+                        .color(t.text_secondary),
+                ),
         )
         .child(
             secondary_list
@@ -592,7 +583,9 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                         );
                         s.last_notify_status = match out {
                             NotifyOutcome::Muted => "Muted by notification filter".into(),
-                            NotifyOutcome::Posted => "Posted via org.freedesktop.Notifications".into(),
+                            NotifyOutcome::Posted => {
+                                "Posted via org.freedesktop.Notifications".into()
+                            }
                             NotifyOutcome::BackendUnavailable => {
                                 "Backend unavailable (headless or no daemon)".into()
                             }
@@ -600,11 +593,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                         };
                     },
                 ))
-                .child(pill(
-                    &s.last_notify_status,
-                    t.text,
-                    t.control_track,
-                )),
+                .child(pill(&s.last_notify_status, t.text, t.control_track)),
         );
 
     let deeplink_card = card("card-deeplink", "3. Deep Links & 4. Single Instance", t)
@@ -613,18 +602,36 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .w_full()
                 .gap(6.0)
                 .flex_wrap()
-                .child(small_button("dl-server".into(), "server/102/network", t, None, |s| {
-                    s.apply_deep_link("bldesk-rune://server/102/network?account=prod");
-                }))
+                .child(small_button(
+                    "dl-server".into(),
+                    "server/102/network",
+                    t,
+                    None,
+                    |s| {
+                        s.apply_deep_link("bldesk-rune://server/102/network?account=prod");
+                    },
+                ))
                 .child(small_button("dl-tab".into(), "tab/dns", t, None, |s| {
                     s.apply_deep_link("bldesk-rune://tab/dns");
                 }))
-                .child(small_button("dl-help".into(), "help/firewall#rules", t, None, |s| {
-                    s.apply_deep_link("bldesk-rune://help/firewall#rules");
-                }))
-                .child(small_button("dl-bad".into(), "invalid scheme", t, None, |s| {
-                    s.apply_deep_link("bldesk://server/101");
-                })),
+                .child(small_button(
+                    "dl-help".into(),
+                    "help/firewall#rules",
+                    t,
+                    None,
+                    |s| {
+                        s.apply_deep_link("bldesk-rune://help/firewall#rules");
+                    },
+                ))
+                .child(small_button(
+                    "dl-bad".into(),
+                    "invalid scheme",
+                    t,
+                    None,
+                    |s| {
+                        s.apply_deep_link("bldesk://server/101");
+                    },
+                )),
         )
         .child(
             text(format!("Last URL: {}", s.last_deep_link))
@@ -633,10 +640,13 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .truncate(),
         )
         .child(
-            text(format!("Parsed: {}   ·   {}", s.last_parsed, s.single_instance_status))
-                .font(type_::LABEL)
-                .color(t.text_secondary)
-                .wrap(),
+            text(format!(
+                "Parsed: {}   ·   {}",
+                s.last_parsed, s.single_instance_status
+            ))
+            .font(type_::LABEL)
+            .color(t.text_secondary)
+            .wrap(),
         );
 
     let vault_card = card("card-vault", "5. OS Keyring Credentials (Off UI Thread)", t)
@@ -854,11 +864,12 @@ fn build_app() -> App<State> {
     };
 
     let tray_slot: Arc<Mutex<Option<Tray>>> = Arc::new(Mutex::new(None));
-    let app = App::new(spec)
-        .strict_keys(true)
-        .on_open_url(|s: &mut State, url: &str, _tx: &mut Tx| {
-            s.apply_deep_link(url);
-        });
+    let app =
+        App::new(spec)
+            .strict_keys(true)
+            .on_open_url(|s: &mut State, url: &str, _tx: &mut Tx| {
+                s.apply_deep_link(url);
+            });
     let app_handle = app.handle();
     let tray_slot_ready = Arc::clone(&tray_slot);
 
@@ -929,10 +940,7 @@ fn main() {
                     .get(2)
                     .map(PathBuf::from)
                     .unwrap_or_else(|| PathBuf::from("/tmp/spike-instance.log"));
-                let timeout = args
-                    .get(3)
-                    .and_then(|s| s.parse::<u64>().ok())
-                    .unwrap_or(8);
+                let timeout = args.get(3).and_then(|s| s.parse::<u64>().ok()).unwrap_or(8);
                 std::process::exit(selftest::run_instance_mode(ready, log, timeout));
             }
             _ => {}

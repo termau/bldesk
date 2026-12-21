@@ -86,8 +86,14 @@ fn retention_labels_and_inclusions() {
         }),
         ..Default::default()
     };
-    assert_eq!(retention_wording(RetentionFrequency::Daily, 1), "Take daily backups, stored for 1 day");
-    assert_eq!(retention_wording(RetentionFrequency::Weekly, 3), "Take weekly backups, stored for 3 weeks");
+    assert_eq!(
+        retention_wording(RetentionFrequency::Daily, 1),
+        "Take daily backups, stored for 1 day"
+    );
+    assert_eq!(
+        retention_wording(RetentionFrequency::Weekly, 3),
+        "Take weekly backups, stored for 3 weeks"
+    );
     assert_eq!(
         retention_option_label(RetentionFrequency::Daily, 2, 20, Some(&size)),
         "Take daily backups, stored for 2 days (+$2.00 per month)"
@@ -98,7 +104,10 @@ fn retention_labels_and_inclusions() {
     );
     let mut incl = size;
     incl.options.as_mut().unwrap().daily_backups = Some(2);
-    assert!(retention_option_label(RetentionFrequency::Daily, 2, 20, Some(&incl)).contains("(+$0.00 per month)"));
+    assert!(
+        retention_option_label(RetentionFrequency::Daily, 2, 20, Some(&incl))
+            .contains("(+$0.00 per month)")
+    );
 }
 
 #[test]
@@ -106,7 +115,16 @@ fn missing_pricing_never_becomes_zero() {
     let mut no_price = fixture_size();
     no_price.price_monthly = None;
     assert_eq!(plan_monthly_price(&no_price, None, 2048, 40), None);
-    assert_eq!(current_monthly_cost(&BilledServer { size: Some(no_price), ..Default::default() }, 0.0), None);
+    assert_eq!(
+        current_monthly_cost(
+            &BilledServer {
+                size: Some(no_price),
+                ..Default::default()
+            },
+            0.0
+        ),
+        None
+    );
     assert_eq!(
         retention_option_label(RetentionFrequency::Daily, 2, 20, None),
         "Take daily backups, stored for 2 days (before tax)"
@@ -144,7 +162,16 @@ fn billing_total_and_current_monthly_cost() {
     assert_eq!(cost.backups, 6.0);
     assert_eq!(cost.licences, 7.0);
     assert!(((cost.total * 100.0).round() / 100.0 - 40.0).abs() < 1e-9);
-    assert_eq!(current_monthly_cost(&BilledServer { size: None, ..Default::default() }, 0.0), None);
+    assert_eq!(
+        current_monthly_cost(
+            &BilledServer {
+                size: None,
+                ..Default::default()
+            },
+            0.0
+        ),
+        None
+    );
 
     let mut no_opts = server;
     no_opts.selected_size_options = None;
@@ -157,7 +184,10 @@ fn choices_licences_versions_and_radio_name() {
     size.options.as_mut().unwrap().memory_max = Some(16384);
     size.options.as_mut().unwrap().disk_min = Some(20);
     size.options.as_mut().unwrap().disk_max = Some(100);
-    assert_eq!(memory_choices(&size, Some(6144)), vec![2048, 4096, 6144, 8192, 16384]);
+    assert_eq!(
+        memory_choices(&size, Some(6144)),
+        vec![2048, 4096, 6144, 8192, 16384]
+    );
     assert!(disk_choices(&size, None, None).contains(&40));
     assert_eq!(transfer_for_resize(&size, Some(5.0), true), 2.0);
 
@@ -195,12 +225,21 @@ fn choices_licences_versions_and_radio_name() {
     sel.insert(1, 1);
     assert!(to_licence_payload(&sel, &offered).is_empty());
     sel.insert(2, 1);
-    assert_eq!(to_licence_payload(&sel, &offered), vec![LicencePayloadEntry { software_id: 2, count: 1 }]);
+    assert_eq!(
+        to_licence_payload(&sel, &offered),
+        vec![LicencePayloadEntry {
+            software_id: 2,
+            count: 1
+        }]
+    );
     assert_eq!(short_name(&offered[1]), "Standard");
     assert_eq!(cost_label(&offered[0], 1), "included");
     assert_eq!(cost_label(&offered[1], 1), "+$15.00/mo");
 
-    assert_eq!(compare_version_names("Ubuntu 24.04 LTS", "Ubuntu 22.04 LTS"), std::cmp::Ordering::Less);
+    assert_eq!(
+        compare_version_names("Ubuntu 24.04 LTS", "Ubuntu 22.04 LTS"),
+        std::cmp::Ordering::Less
+    );
     assert_eq!(
         plan_radio_name(2, None, 2.0, 4096, 40, Some(20.0)),
         "2 VCPUs, 4 GB memory, 40 GB storage, 2000 GB transfer, $20.00 a month"
@@ -218,7 +257,9 @@ fn openapi_create_server_name_is_optional() {
     let create = &spec["components"]["schemas"]["CreateServerRequest"];
     let required = create["required"].as_array().unwrap();
     assert!(!required.iter().any(|v| v.as_str() == Some("name")));
-    let desc = create["properties"]["name"]["description"].as_str().unwrap();
+    let desc = create["properties"]["name"]["description"]
+        .as_str()
+        .unwrap();
     assert!(desc.contains("If not provided, the server will be created with a random name"));
 }
 
@@ -249,8 +290,14 @@ fn hostname_blank_vs_typed_and_cloud_init() {
         assert!(f.changes.is_empty());
     }
 
-    assert_eq!(cloud_init_to_send(true, true, "#cloud-config\n"), Some("#cloud-config\n"));
-    assert_eq!(cloud_init_to_send(true, true, "  #cloud-config  "), Some("  #cloud-config  "));
+    assert_eq!(
+        cloud_init_to_send(true, true, "#cloud-config\n"),
+        Some("#cloud-config\n")
+    );
+    assert_eq!(
+        cloud_init_to_send(true, true, "  #cloud-config  "),
+        Some("  #cloud-config  ")
+    );
     assert_eq!(cloud_init_to_send(true, true, " \n\t "), None);
     assert_eq!(cloud_init_to_send(true, false, "#cloud-config"), None);
     assert_eq!(cloud_init_to_send(false, true, "#cloud-config"), None);
@@ -260,27 +307,63 @@ fn hostname_blank_vs_typed_and_cloud_init() {
 fn created_detail_target_and_name() {
     let blank = hostname_fields("");
     let typed = hostname_fields(" web-01 ");
-    let c_named = CreatedServer { id: Some(7), name: Some("quiet-otter-7".to_string()) };
-    let c_id = CreatedServer { id: Some(7), name: None };
-    let c_empty_name = CreatedServer { id: Some(7), name: Some(String::new()) };
+    let c_named = CreatedServer {
+        id: Some(7),
+        name: Some("quiet-otter-7".to_string()),
+    };
+    let c_id = CreatedServer {
+        id: Some(7),
+        name: None,
+    };
+    let c_empty_name = CreatedServer {
+        id: Some(7),
+        name: Some(String::new()),
+    };
 
-    assert_eq!(created_detail(&blank, Some(&c_named)), "BinaryLane accepted the request; server #7 (quiet-otter-7) is being built.");
-    assert_eq!(created_detail(&blank, Some(&c_id)), "BinaryLane accepted the request; server #7 is being built.");
-    assert_eq!(created_detail(&typed, Some(&c_named)), "BinaryLane accepted the request; server #7 is being built.");
-    assert_eq!(created_detail(&blank, None), "BinaryLane accepted the request.");
-    assert_eq!(created_detail(&typed, Some(&CreatedServer::default())), "BinaryLane accepted the request.");
+    assert_eq!(
+        created_detail(&blank, Some(&c_named)),
+        "BinaryLane accepted the request; server #7 (quiet-otter-7) is being built."
+    );
+    assert_eq!(
+        created_detail(&blank, Some(&c_id)),
+        "BinaryLane accepted the request; server #7 is being built."
+    );
+    assert_eq!(
+        created_detail(&typed, Some(&c_named)),
+        "BinaryLane accepted the request; server #7 is being built."
+    );
+    assert_eq!(
+        created_detail(&blank, None),
+        "BinaryLane accepted the request."
+    );
+    assert_eq!(
+        created_detail(&typed, Some(&CreatedServer::default())),
+        "BinaryLane accepted the request."
+    );
 
     assert_eq!(
         created_target(&blank, Some(&c_named)),
-        Some(CreatedServerTarget { kind: "server".to_string(), id: 7, name: "quiet-otter-7".to_string() })
+        Some(CreatedServerTarget {
+            kind: "server".to_string(),
+            id: 7,
+            name: "quiet-otter-7".to_string()
+        })
     );
     assert_eq!(
         created_target(&blank, Some(&c_id)),
-        Some(CreatedServerTarget { kind: "server".to_string(), id: 7, name: "#7".to_string() })
+        Some(CreatedServerTarget {
+            kind: "server".to_string(),
+            id: 7,
+            name: "#7".to_string()
+        })
     );
     assert_eq!(
         created_target(&blank, Some(&c_empty_name)),
-        Some(CreatedServerTarget { kind: "server".to_string(), id: 7, name: "#7".to_string() })
+        Some(CreatedServerTarget {
+            kind: "server".to_string(),
+            id: 7,
+            name: "#7".to_string()
+        })
     );
     assert_eq!(created_target(&blank, None), None);
     assert_eq!(created_target(&typed, Some(&c_named)), None);

@@ -303,7 +303,10 @@ fn emit_enum(out: &mut String, name: &str, schema: &Value) {
     let _ = writeln!(out, "}}\n");
 
     let _ = writeln!(out, "impl {type_name} {{");
-    let _ = writeln!(out, "    /// The exact wire string from the OpenAPI schema.");
+    let _ = writeln!(
+        out,
+        "    /// The exact wire string from the OpenAPI schema."
+    );
     let _ = writeln!(out, "    pub fn as_str(&self) -> &'static str {{");
     let _ = writeln!(out, "        match self {{");
     let mut used = BTreeSet::new();
@@ -377,8 +380,8 @@ fn emit_struct(out: &mut String, name: &str, schema: &Value, is_request_only: bo
         if is_int_or_string_resp {
             base_ty = "IntOrString".to_owned();
         }
-        let force_optional_resp = !is_request_only
-            && matches!((name, prop_name.as_str()), ("Period", "data_interval"));
+        let force_optional_resp =
+            !is_request_only && matches!((name, prop_name.as_str()), ("Period", "data_interval"));
         let force_default_resp = !is_request_only
             && matches!(
                 (name, prop_name.as_str()),
