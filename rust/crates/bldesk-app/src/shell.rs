@@ -270,6 +270,22 @@ pub fn handle_intent(s: &mut AppState, intent: AppIntent) {
             if sec != ActiveSection::Servers {
                 s.nav.selected_server_id = None;
             }
+            if matches!(sec, ActiveSection::Heatmap | ActiveSection::Servers)
+                && s.active_token.is_some()
+                && !s.fleet.loading
+            {
+                let now_secs = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let stale = s
+                    .fleet
+                    .last_refresh_unix
+                    .is_none_or(|ts| now_secs.saturating_sub(ts) >= 30);
+                if stale {
+                    handle_intent(s, AppIntent::RefreshFleet);
+                }
+            }
         }
         AppIntent::OpenServer(id, tab) => {
             s.nav.section = ActiveSection::Servers;
@@ -884,7 +900,26 @@ pub fn poll_async(s: &mut AppState) -> bool {
 
 /// `AppSpec::poll` callback draining async completions and sub-view intents.
 pub fn poll_tick(s: &mut AppState, _dt: f64, _tx: &mut Tx) -> bool {
-    poll_async(s)
+    let mut changed = poll_async(s);
+    // Match Electron's 60s live metrics refresh while viewing Fleet Heatmap.
+    if !s.headless
+        && s.nav.section == ActiveSection::Heatmap
+        && s.active_token.is_some()
+        && !s.fleet.loading
+    {
+        let now_secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if s.fleet
+            .last_refresh_unix
+            .is_some_and(|ts| now_secs.saturating_sub(ts) >= 60)
+        {
+            handle_intent(s, AppIntent::RefreshFleet);
+            changed = true;
+        }
+    }
+    changed || has_pending_work(s)
 }
 
 /// Returns `true` when any background work or live PTY is currently active.
@@ -1914,10 +1949,24 @@ fn view_titlebar(s: &AppState, p: &ThemePalette, compact: bool) -> El {
         );
 
     // Profile switcher pill (or blue Connect button when unauthenticated)
-    let profile_btn = if let Some(pr) = &s.active_profile {
+    let connected_label: Option<String> = s
+        .active_profile
+        .as_ref()
+        .map(|pr| pr.name.clone())
+        .or_else(|| {
+            s.active_token.as_ref().map(|_| {
+                s.fleet
+                    .account
+                    .as_ref()
+                    .map(|a| a.email.clone())
+                    .filter(|e| !e.trim().is_empty())
+                    .unwrap_or_else(|| "API Token".to_owned())
+            })
+        });
+    let profile_btn = if let Some(label) = connected_label {
         el().key("titlebar-profile-btn")
             .role("button")
-            .label(format!("Active profile: {}", pr.name))
+            .label(format!("Active profile: {label}"))
             .focusable(true)
             .press_on_return()
             .cursor(Cursor::Pointer)
@@ -1943,10 +1992,10 @@ fn view_titlebar(s: &AppState, p: &ThemePalette, compact: bool) -> El {
                         Color::srgb_u8(0x34, 0xd3, 0x99),
                     ))
                     .child(
-                        text(pr.name.clone())
+                        text(label)
                             .font(font::LABEL)
                             .color(p.chrome_text)
-                            .max_w(130.0)
+                            .max_w(160.0)
                             .truncate(),
                     )
                     .child(ui_icon(UiIcon::KeyRound, 12.0, p.chrome_muted)),

@@ -11,7 +11,10 @@ use bldesk_core::fleet::{
 use rune::tok::{radius, type_};
 use rune::{Color, Cursor, Cx, El, ScrollSpec, TextStyle, col, el, row, text};
 
-use super::{FleetMsg, current_unix_ms, divider, emit, server_effective_status, status_colors};
+use super::{
+    FleetMsg, current_unix_ms, divider, emit, sample_reference_ms, server_effective_status,
+    status_colors,
+};
 use crate::icons::UiIcon;
 use crate::state::{AppIntent, AppState, ServerTab};
 use crate::theme::{
@@ -113,7 +116,8 @@ pub fn sorted_rows(s: &AppState, now_ms: i64) -> Vec<HeatmapRow> {
             },
         );
     }
-    let rows = build_heatmap_rows(&servers, &samples, now_ms);
+    let ref_ms = sample_reference_ms(&s.fleet, now_ms);
+    let rows = build_heatmap_rows(&servers, &samples, ref_ms);
     sort_heatmap_rows(&rows, s.fleet_ui.heatmap.sort, s.fleet_ui.heatmap.ascending)
 }
 
@@ -289,11 +293,12 @@ pub fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
                     },
                 )
             })
-            .child(status_dot(dot_fg, 8.0))
+            .child(status_dot(dot_fg, 8.0).min_w(8.0))
             .child(
                 text(hm_row.name.clone())
                     .font(type_::LABEL)
                     .color(p.text)
+                    .min_w(0.0)
                     .shrink()
                     .truncate()
                     .help(hm_row.name.clone()),

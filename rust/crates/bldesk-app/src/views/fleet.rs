@@ -339,16 +339,28 @@ pub(crate) fn current_unix_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// Reference timestamp (ms) for evaluating cached sample-set freshness.
+/// When data came from an API fetch (`last_refresh_unix`), compare each sample's
+/// `period.end` against the time that fetch happened rather than an unboundedly
+/// later wall clock so an idle window never falsely infers running servers as `Stopped`.
+pub(crate) fn sample_reference_ms(fleet: &FleetData, now_ms: i64) -> i64 {
+    fleet
+        .last_refresh_unix
+        .map(|ts| (ts as i64).saturating_mul(1000).min(now_ms))
+        .unwrap_or(now_ms)
+}
+
 /// Effective server status string combining API status with inferred sample freshness.
 pub(crate) fn server_effective_status<'a>(
     server: &'a Server,
     fleet: &FleetData,
     now_ms: i64,
 ) -> &'a str {
+    let ref_ms = sample_reference_ms(fleet, now_ms);
     let inferred = fleet
         .latest_sample_sets
         .get(&server.id)
-        .map(|ss| infer_from_sample(Some(ss.period.end.as_str()), now_ms));
+        .map(|ss| infer_from_sample(Some(ss.period.end.as_str()), ref_ms));
     let api_status = server.status.as_str();
     match effective_status(api_status, inferred) {
         "active" => "active",
@@ -981,6 +993,39 @@ mod tests {
         let expected_tax = cost.total * 0.10;
         assert!((bt.total - (cost.total + expected_tax)).abs() < 1e-6);
         assert!(bt.note.contains("GST"), "unexpected note: {}", bt.note);
+    }
+
+    #[test]
+    fn idle_window_does_not_falsely_mark_running_servers_stopped() {
+        let mut s = make_test_state();
+        // Simulate a fetch that ran 2.5 hours ago when the sample was only 3s old.
+        let fetched_unix_secs: u64 = 1_797_818_653;
+        s.fleet.last_refresh_unix = Some(fetched_unix_secs);
+        if let Some(ss) = s.fleet.latest_sample_sets.get_mut(&1001) {
+            // 2026-12-21T02:04:10Z (3s before fetched_unix_secs)
+            ss.period.end = "2026-12-21T02:04:10Z".to_owned();
+        }
+        if let Some(ss) = s.fleet.latest_sample_sets.get_mut(&1002) {
+            // 45 minutes older than fetched_unix_secs -> genuinely stopped at fetch time.
+            ss.period.end = "2026-12-21T01:19:00Z".to_owned();
+        }
+        let now_ms = (fetched_unix_secs as i64 + 9_000) * 1000; // 2.5 hours later
+        let srv_running = s.fleet.server(1001).unwrap();
+        let srv_stopped = s.fleet.server(1002).unwrap();
+        assert_eq!(
+            server_effective_status(srv_running, &s.fleet, now_ms),
+            "active"
+        );
+        assert_eq!(
+            server_effective_status(srv_stopped, &s.fleet, now_ms),
+            "off"
+        );
+        let rows = heatmap::sorted_rows(&s, now_ms);
+        let row_running = rows.iter().find(|r| r.server.id == 1001).unwrap();
+        assert_eq!(
+            row_running.cells.cpu.state,
+            bldesk_core::fleet::HeatmapCellState::Ok
+        );
     }
 
     #[test]
